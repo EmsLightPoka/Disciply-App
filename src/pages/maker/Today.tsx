@@ -2,23 +2,32 @@ import { Link } from "react-router-dom";
 import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import { cap, currentSunday, longDate, nextSunday, today } from "../../lib/dates";
-import { nextStep, stepCount, telHref } from "../../lib/souls";
-import { Avatar, Dots, Loading, Top } from "../../components/ui";
-import { ICal, IPhone, IPlus } from "../../components/Icons";
+import { dayMonth, daysUntilBirthday, nextStep, stepCount, telHref, toConfirmPresence, toFollowUp } from "../../lib/souls";
+import { waLink } from "../../lib/invite";
+import { logContact } from "../../lib/api";
+import { Avatar, Dots, Loading, Top, frError, useToast } from "../../components/ui";
+import { ICal, IChat, IPhone, IPlus } from "../../components/Icons";
 import { StatTiles, useMyFamilyStats } from "../../components/FamilyView";
 
 export default function Today() {
   const { profile, settings, myFamily } = useSession();
   const famStats = useMyFamilyStats(profile?.familyId);
   const { active, attendance, streak, loading, openServices } = useScope();
+  const toast = useToast();
   if (loading) return <Loading />;
 
-  const isSunday = new Date().getDay() === 0;
+  const confirm = (soulId: string, come: boolean) => logContact(profile!, soulId, true, "", come).catch(e => toast(frError(e)));
+  const weekday = new Date().getDay();
+  const isSunday = weekday === 0;
   const sunday = isSunday ? today() : nextSunday();
   const lastSunday = currentSunday();
   const toPoint = isSunday ? active.filter(s => !attendance.get(s.id)?.get(sunday)).length : active.length;
   const alerts = active.filter(s => streak(s.id) >= settings.absenceThreshold).sort((a, b) => streak(b.id) - streak(a.id));
-  const fresh = active.filter(s => !s.history || s.history.length <= 1).filter(s => !attendance.get(s.id)?.size).slice(0, 5);
+  const followUp = active.filter(toFollowUp);
+  const toConfirm = (weekday === 5 || weekday === 6) ? active.filter(toConfirmPresence) : [];
+  const birthdays = active.filter(s => { const d = daysUntilBirthday(s.birthday); return d != null && d <= 7 && !s.noContact && s.state !== "exited"; })
+    .sort((a, b) => (daysUntilBirthday(a.birthday)! - daysUntilBirthday(b.birthday)!));
+  const wish = (s: typeof active[number]) => `Joyeux anniversaire ${s.name.split(" ")[0]} ! 🎉 Que Dieu te comble aujourd'hui. On pense à toi. 🙏`;
   const absentLast = active.filter(s => attendance.get(s.id)?.get(lastSunday)?.present === false && streak(s.id) < settings.absenceThreshold);
   const toValidate = active.filter(s => { const n = stepCount(s, settings); return n > 0 && n < settings.steps.length; }).slice(0, 4);
   const first = profile?.name.split(" ")[0] ?? "";
@@ -39,6 +48,28 @@ export default function Today() {
         <span className="small">Un message WhatsApp ou SMS, avec le billet d'invitation en image.</span>
         <Link to="/invitations" className="btn grad" style={{ alignSelf: "flex-start" }}>Envoyer les invitations</Link>
       </div> : <Link to="/invitations" className="row" style={{ marginTop: 12 }}><span className="main-col"><div className="name">Invitations au culte</div><div className="meta">À envoyer chaque samedi matin</div></span><span aria-hidden="true">›</span></Link>}
+
+      {toConfirm.length > 0 && <>
+        <div className="eyebrow">📞 Confirmer les présences {isSunday ? "" : "avant le culte"}</div>
+        <div className="card" style={{ padding: "6px 16px" }}>
+          <p className="small" style={{ margin: "8px 2px" }}>Appelle chaque âme pas encore confirmée, puis coche si elle vient. C'est repris dans ton rapport (au plus tard samedi soir).</p>
+        </div>
+        <div className="list">{toConfirm.map(s => (
+          <div className="row" key={s.id} style={{ flexWrap: "wrap" }}>
+            <Avatar name={s.name} />
+            <Link to={`/ames/${s.id}`} className="main-col" style={{ textDecoration: "none", color: "inherit" }}>
+              <div className="name">{s.name}</div>
+              <div className="meta">{s.lastContact ? (s.lastContact.answered ? "a répondu, présence à confirmer" : "pas encore répondu") : "pas encore appelée"}</div>
+            </Link>
+            {s.phone && <a className="iconbtn call" href={telHref(s.phone)} aria-label={`Appeler ${s.name}`}><IPhone /></a>}
+            {s.phone && <a className="iconbtn" href={waLink(s.phone, "")} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${s.name}`}><IChat /></a>}
+            <div className="btnrow" style={{ margin: 0, flex: "1 1 100%", justifyContent: "flex-end" }}>
+              <button className="btn primary sm" onClick={() => confirm(s.id, true)}>Vient</button>
+              <button className="btn ghost sm" onClick={() => confirm(s.id, false)}>Ne vient pas</button>
+            </div>
+          </div>))}
+        </div>
+      </>}
 
       {famStats && <>
         <div className="eyebrow">Ma famille{myFamily ? ` · ${myFamily.name}` : ""}</div>
@@ -66,19 +97,40 @@ export default function Today() {
         </div>
       </>}
 
+      {birthdays.length > 0 && <>
+        <div className="eyebrow">🎂 Anniversaires à venir</div>
+        <div className="list">{birthdays.map(s => { const d = daysUntilBirthday(s.birthday)!; return (
+          <div className="row" key={s.id}>
+            <Avatar name={s.name} />
+            <Link to={`/ames/${s.id}`} className="main-col" style={{ textDecoration: "none", color: "inherit" }}>
+              <div className="name">{s.name}</div>
+              <div className="meta">{d === 0 ? "Aujourd'hui" : d === 1 ? "Demain" : `Dans ${d} jours`} · {dayMonth(s.birthday)}</div>
+            </Link>
+            {s.phone && <a className="iconbtn" href={waLink(s.phone, wish(s))} target="_blank" rel="noreferrer" aria-label={`Souhaiter à ${s.name}`}><IChat /></a>}
+          </div>); })}
+        </div>
+      </>}
+
+      {followUp.length > 0 && <>
+        <div className="eyebrow">À appeler (nouvelles âmes)</div>
+        <div className="list">{followUp.map(s => (
+          <div className="row" key={s.id}>
+            <Avatar name={s.name} />
+            <Link to={`/ames/${s.id}`} className="main-col" style={{ textDecoration: "none", color: "inherit" }}>
+              <div className="name">{s.name}</div>
+              <div className="meta">Reçue le {s.arrivalDate.split("-").reverse().join("/")} · appelle-la dans les premiers jours</div>
+            </Link>
+            {s.phone && <a className="iconbtn call" href={telHref(s.phone)} aria-label={`Appeler ${s.name}`}><IPhone /></a>}
+            {s.phone && <a className="iconbtn" href={waLink(s.phone, "")} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${s.name}`}><IChat /></a>}
+          </div>))}
+        </div>
+      </>}
+
       {absentLast.length > 0 && <>
         <div className="eyebrow">{lastSunday === today() ? "Absents aujourd'hui" : "Absents dimanche dernier"}</div>
         <div className="list">{absentLast.map(s => (
           <Link className="row" key={s.id} to={`/ames/${s.id}`}><Avatar name={s.name} />
             <span className="main-col"><div className="name">{s.name}</div><div className="meta">{attendance.get(s.id)?.get(lastSunday)?.reason ?? "Motif non indiqué"}</div></span></Link>))}
-        </div>
-      </>}
-
-      {fresh.length > 0 && <>
-        <div className="eyebrow">Nouvelles âmes à contacter</div>
-        <div className="list">{fresh.map(s => (
-          <Link className="row" key={s.id} to={`/ames/${s.id}`}><Avatar name={s.name} />
-            <span className="main-col"><div className="name">{s.name}</div><div className="meta">Reçue le {s.arrivalDate.split("-").reverse().join("/")} · {s.neighborhood || "quartier à compléter"}</div></span></Link>))}
         </div>
       </>}
 

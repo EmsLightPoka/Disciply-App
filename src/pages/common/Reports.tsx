@@ -87,7 +87,8 @@ function MakerView({ week }: { week: string }) {
     <p className="small">Le dimanche et le lundi, pointe P, A ou E (en attente). Le jeudi, confirme les « E » ici : ton rapport, celui du berger et celui du pasteur se mettent à jour tout seuls.</p>
 
     <div className="eyebrow">Suivi des appels de la semaine</div>
-    <div className="list">{ct.answered.length + ct.waiting.length ? [...ct.answered, ...ct.waiting].map(s => <div className="note" key={s.id}><b style={{ fontWeight: 500 }}>{s.name}</b> · {s.lastContact!.answered ? "a répondu" : "pas encore répondu"}{s.lastContact!.text ? ` · ${s.lastContact!.text}` : ""}</div>) : <div className="empty" style={{ padding: 14 }}>Note sur la fiche de chaque âme si elle a répondu à ton appel ou ton message.</div>}</div>
+    {ct.answered.length + ct.waiting.length > 0 && <p className="small" style={{ margin: "0 2px 6px" }}>{ct.coming.length} viennent · {ct.notComing.length} ne viennent pas · {ct.waiting.length} pas encore joint{ct.waiting.length > 1 ? "es" : "e"}</p>}
+    <div className="list">{ct.answered.length + ct.waiting.length ? [...ct.answered, ...ct.waiting].map(s => <div className="note" key={s.id}><b style={{ fontWeight: 500 }}>{s.name}</b> · {s.lastContact!.answered ? "a répondu" : "pas encore répondu"}{s.lastContact!.willCome === true ? " · vient ✅" : s.lastContact!.willCome === false ? " · ne vient pas" : ""}{s.lastContact!.text ? ` · ${s.lastContact!.text}` : ""}</div>) : <div className="empty" style={{ padding: 14 }}>Note sur la fiche de chaque âme si elle a répondu et si elle vient au culte.</div>}</div>
 
     <div className="eyebrow">Difficultés signalées</div>
     <div className="list">{r.difficulties.length ? r.difficulties.map(d => <div className="note" key={d.soulName}><b style={{ fontWeight: 500 }}>{d.soulName}</b> · {d.text}</div>) : <div className="empty" style={{ padding: 14 }}>Aucune. Signale une difficulté depuis la fiche de l'âme.</div>}</div>
