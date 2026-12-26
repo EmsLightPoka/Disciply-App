@@ -4,7 +4,7 @@ import { useSession } from "../lib/session";
 import { useScope } from "../lib/scope";
 import { ROLE_LABEL, type Role, type UserProfile } from "../lib/types";
 import { Logo } from "./ui";
-import { IArchive, IBell, ICal, IChart, IChurch, IGear, IGlobe, IHome, IInbox, IReport, ISchedule, IPlus, IMenu, IUser, IUsers, IWorker } from "./Icons";
+import { IArchive, IBell, ICal, IChart, IChurch, IGear, IGlobe, IHome, IInbox, IReport, ISchedule, IPlus, IMenu, ISpark, IUser, IUsers, IWorker } from "./Icons";
 
 type Item = [to: string, label: string, icon: ReactNode, mobile: boolean, short?: string];
 
@@ -18,6 +18,7 @@ const leaderNav: Item[] = [
   ["/familles-impact", "Familles d'impact", <IHome />, false],
   ["/invitations", "Invitations au culte", <IBell />, false],
   ["/programme", "Programme", <ISchedule />, false],
+  ["/inviteurs", "Qui invite ?", <ISpark />, false],
   ["/archives", "Archives", <IArchive />, false]
 ];
 const adminNav: Item[] = [
@@ -31,6 +32,7 @@ const adminNav: Item[] = [
   ["/a-attribuer", "À attribuer", <IInbox />, false],
   ["/rapports", "Rapports", <IReport />, true],
   ["/rapport-dimanche", "Chiffres du dimanche", <ICal />, false],
+  ["/inviteurs", "Qui invite ?", <ISpark />, false],
   ["/archives", "Archives", <IArchive />, false],
   ["/reglages", "Réglages", <IGear />, false]
 ];

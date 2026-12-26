@@ -12,7 +12,7 @@ import { longDate } from "../../lib/dates";
 import { IMPACT_LABEL, isCampusAdmin, type ImpactFamily, type ImpactMember, type ImpactReport } from "../../lib/types";
 import { nbPhone } from "../../components/ImpactCard";
 import { telHref } from "../../lib/souls";
-import { parseCsv, pick } from "../../lib/export";
+import { TABLE_ACCEPT, pick, readTable } from "../../lib/export";
 import { Avatar, Loading, Sheet, Top, frError, useToast } from "../../components/ui";
 import { IChat, IDownload, IPhone, IPlus } from "../../components/Icons";
 
@@ -48,7 +48,7 @@ export default function ImpactFamilies() {
     e.target.value = "";
     if (!file) return;
     try {
-      const { rows } = parseCsv(await file.text());
+      const { rows } = await readTable(file);
       const data: ImpactData[] = rows.map(r => {
         const kindRaw = pick(r, "type", "kind").toLowerCase();
         const kind: "FI" | "FIJ" = /fij|jeune|mardi/.test(kindRaw) ? "FIJ" : "FI";
@@ -63,7 +63,7 @@ export default function ImpactFamilies() {
       }).filter(d => d.name);
       if (!data.length) { toast("Aucune famille trouvée dans le fichier. Vérifie la colonne « Nom »."); return; }
       setPreview(data);
-    } catch { toast("Fichier illisible. Utilise un CSV (séparateur ; ou ,)."); }
+    } catch { toast("Fichier illisible. Utilise un fichier Excel (.xlsx) ou CSV."); }
   }
 
   async function doImport() {
@@ -86,7 +86,7 @@ export default function ImpactFamilies() {
   return (
     <div className="page">
       <Top title="Familles d'impact" sub={`${impact.length} famille${impact.length > 1 ? "s" : ""}${profile?.role === "pilot" ? "" : ` · ${active.filter(s => s.impactFamilyId).length} âmes rattachées`}`} right={!admin ? undefined : <div className="btnrow" style={{ margin: 0 }}><button className="btn ghost sm" style={{ flex: "none" }} onClick={() => fileRef.current?.click()}><IDownload />Importer</button><button className="btn primary sm" style={{ flex: "none" }} onClick={() => setEdit("new")}><IPlus />Nouvelle</button></div>} />
-      <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={onFile} />
+      <input ref={fileRef} type="file" accept={TABLE_ACCEPT} hidden onChange={onFile} />
       {impact.length === 0 && <div className="hero" style={{ marginBottom: 16 }}>
         <span className="big">Aucune famille d'impact pour l'instant</span>
         <span className="small">{admin ? "Ajoute chaque famille d'impact avec ses quartiers, son pilote, son copilote et son hôte. L'app proposera ensuite à chaque âme la famille d'impact la plus proche de chez elle." : "Le leader du campus doit d'abord les ajouter."}</span>

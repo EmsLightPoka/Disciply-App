@@ -54,7 +54,7 @@ export function ScopeProvider({ children }: { children: ReactNode }) {
   const workers = useQuery<UserProfile>(!camp || pilot ? null
     : admin ? query(collection(db, "users"), where("campusId", "==", camp))
     : query(collection(db, "users"), where("campusId", "==", camp), where("familyId", "==", fam)), [role, fam, camp]);
-  const services = useQuery<ServiceSlot>(camp ? query(collection(db, "services"), where("campusId", "==", camp), where("date", ">=", addDays(currentSunday(), -35))) : null, [camp]);
+  const services = useQuery<ServiceSlot>(camp ? query(collection(db, "services"), where("campusId", "==", camp), where("date", ">=", addDays(currentSunday(), -84))) : null, [camp]);
   const impact = useQuery<ImpactFamily>(camp ? query(collection(db, "impactFamilies"), where("campusId", "==", camp)) : null, [camp]);
   const notifs = useQuery<Notification>(uid ? query(collection(db, "notifications"), where("userId", "==", uid)) : null, [uid]);
 

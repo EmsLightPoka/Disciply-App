@@ -1,4 +1,4 @@
-import type { Attendance, LifeEvent, LifeEventKind, Settings, Soul } from "./types";
+import type { Attendance, FollowStatus, LifeEvent, LifeEventKind, Settings, Soul, Step } from "./types";
 import { lastSundays } from "./dates";
 
 export const stepCount = (s: Soul, settings: Settings) => settings.steps.filter(st => s.steps?.[st.id]).length;
@@ -26,6 +26,44 @@ export function absenceStreak(byDate: Map<string, Attendance> | undefined, upTo:
     n++;
   }
   return n;
+}
+
+/** Plus longue série de dimanches de présence de suite, sur les six derniers mois. Un dimanche non pointé arrête la série. */
+export function bestPresenceRun(byDate: Map<string, Attendance> | undefined, upTo: string): number {
+  let best = 0, run = 0;
+  for (const d of lastSundays(26, upTo)) {
+    run = byDate?.get(d)?.present ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
+export const isRegularity = (st: Step) => st.id === "regularite";
+/** Description de l'étape, avec l'objectif de dimanches choisi dans Réglages. */
+export const stepText = (st: Step, settings: Settings) =>
+  isRegularity(st) ? st.description.replace(/\d+(?=\s+dimanches?)/, String(settings.regularityGoal)) : st.description;
+/** Choix proposés pour le détail d'une étape. Vide : le détail s'écrit librement. */
+export function stepChoices(st: Step, settings: Settings, impactNames: string[]): string[] {
+  return st.id === "service" ? settings.departments : st.id === "pcnc" ? settings.pcncLevels : st.id === "famille-impact" ? impactNames : [];
+}
+
+export const FOLLOW_LABEL: Record<FollowStatus, string> = { todo: "À contacter", contacted: "Contactée", following: "En suivi", integrated: "Intégrée" };
+export const FOLLOW_ORDER: FollowStatus[] = ["todo", "contacted", "following", "integrated"];
+/** Où en est le suivi : le choix fait à la main, sinon « Contactée » dès que l'âme a répondu à un appel. */
+export function followOf(s: Soul): FollowStatus {
+  const answered = s.lastContact?.answered ? s.lastContact.at : null;
+  if (s.follow && !(s.follow.status === "todo" && answered && answered > s.follow.at)) return s.follow.status;
+  return answered ? "contacted" : "todo";
+}
+
+export type SoulSort = "name" | "recent" | "priority" | "steps";
+export function sortSouls(list: Soul[], by: SoulSort, settings: Settings, streak: (id: string) => number): Soul[] {
+  const byName = (a: Soul, b: Soul) => a.name.localeCompare(b.name, "fr");
+  const alert = (s: Soul) => (streak(s.id) >= settings.absenceThreshold ? 0 : 1);
+  return [...list].sort((a, b) =>
+    (by === "recent" ? b.arrivalDate.localeCompare(a.arrivalDate)
+      : by === "priority" ? FOLLOW_ORDER.indexOf(followOf(a)) - FOLLOW_ORDER.indexOf(followOf(b)) || alert(a) - alert(b)
+      : by === "steps" ? stepCount(b, settings) - stepCount(a, settings) : 0) || byName(a, b));
 }
 
 /** soulId -> dimanches « en attente » (pas encore de retour). */

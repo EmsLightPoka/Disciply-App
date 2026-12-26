@@ -98,6 +98,7 @@ export function FamilyMakers({ familyId }: { familyId: string }) {
             <Avatar name={g.name} photo={g.worker?.photo} person={g.worker} />
             <span className="main-col"><div className="name">{g.name}</div>
               <div className="meta">{g.sub} · {g.souls.length} âme{g.souls.length > 1 ? "s" : ""}{pointed.length ? ` · présence ${Math.round((p / pointed.length) * 100)} %` : ""}</div></span>
+            {g.worker && g.souls.length > settings.maxSouls && <span className="chip warn">Surchargé</span>}
             {al > 0 && <span className="chip warn">{al} alerte{al > 1 ? "s" : ""}</span>}
             <span aria-hidden="true" style={{ opacity: .5, transform: isOpen ? "rotate(90deg)" : "none", transition: "transform .15s" }}>›</span>
           </button>

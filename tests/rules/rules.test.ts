@@ -224,6 +224,19 @@ describe("faiseur", () => {
     await assertSucceeds(setDoc(doc(as("grace"), "attendances/a1"), a("s1")));
     await assertFails(setDoc(doc(as("grace"), "attendances/a2"), a("s2")));
   });
+  it("annule le pointage de ses âmes, pas celui des autres", async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      const a = (soulId: string, makerId: string, familyId = "amour") => ({ campusId: "yde", soulId, familyId, makerId, date: "2026-11-15", present: true });
+      await setDoc(doc(ctx.firestore(), "attendances/u1"), a("s1", "grace"));
+      await setDoc(doc(ctx.firestore(), "attendances/u2"), a("s2", "paul"));
+      await setDoc(doc(ctx.firestore(), "attendances/u3"), a("s2", "paul"));
+      await setDoc(doc(ctx.firestore(), "attendances/u4"), a("sx", "autre", "foi"));
+    });
+    await assertSucceeds(deleteDoc(doc(as("grace"), "attendances/u1")));
+    await assertFails(deleteDoc(doc(as("grace"), "attendances/u2")));
+    await assertSucceeds(deleteDoc(doc(as("berger"), "attendances/u3")));
+    await assertFails(deleteDoc(doc(as("berger"), "attendances/u4")));
+  });
   it("un compte désactivé ne lit plus rien", async () => {
     await assertFails(getDocs(query(collection(as("off"), "souls"), where("campusId", "==", "yde"), where("makerId", "==", "off"))));
   });
