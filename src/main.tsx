@@ -5,6 +5,7 @@ import App from "./App";
 import { SessionProvider } from "./lib/session";
 import { ToastProvider } from "./components/ui";
 import InstallPrompt from "./components/InstallPrompt";
+import OfflineBar from "./components/OfflineBar";
 import "./index.css";
 import { registerSW } from "virtual:pwa-register";
 
@@ -26,6 +27,7 @@ createRoot(document.getElementById("root")!).render(
       <SessionProvider>
         <ToastProvider>
           <App />
+          <OfflineBar />
           <InstallPrompt />
         </ToastProvider>
       </SessionProvider>

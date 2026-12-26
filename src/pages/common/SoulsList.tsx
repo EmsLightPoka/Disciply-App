@@ -7,7 +7,14 @@ import { STATUS_LABEL, stepCount } from "../../lib/souls";
 import { Avatar, Dots, Loading, Top } from "../../components/ui";
 import { IPlus, ISearch } from "../../components/Icons";
 
-type F = "all" | "alert" | "nomaker" | "nc" | "na" | "done";
+type F = "all" | "torecall" | "alert" | "nomaker" | "nc" | "na" | "done";
+
+/** À rappeler cette semaine : pas de refus de contact, et soit en absence, soit sans contact depuis 7 jours. */
+function toRecall(lastContact: { at: string } | null | undefined, inAlert: boolean): boolean {
+  if (inAlert) return true;
+  if (!lastContact) return true;
+  return Date.now() - new Date(lastContact.at).getTime() > 7 * 864e5;
+}
 
 export default function SoulsList() {
   const { profile, settings, families, familyName } = useSession();
@@ -21,6 +28,7 @@ export default function SoulsList() {
   const role = profile!.role;
 
   let list = active.filter(s => (s.name + " " + s.phone + " " + s.neighborhood).toLowerCase().includes(q.toLowerCase()));
+  if (f === "torecall") list = list.filter(s => !s.noContact && toRecall(s.lastContact, streak(s.id) >= settings.absenceThreshold));
   if (f === "alert") list = list.filter(s => streak(s.id) >= settings.absenceThreshold);
   if (f === "nomaker") list = list.filter(s => !s.makerId);
   if (f === "nc") list = list.filter(s => s.status === "NC");
@@ -29,7 +37,7 @@ export default function SoulsList() {
   if (fam) list = list.filter(s => s.familyId === fam);
   if (maker) list = list.filter(s => s.makerId === maker);
 
-  const FL: [F, string][] = [["all", "Toutes"], ["alert", "En alerte"], ...(role !== "maker" ? [["nomaker", "Sans faiseur"]] as [F, string][] : []), ["nc", "Nouveaux convertis"], ["na", "Nouveaux arrivants"], ["done", "Toutes les étapes"]];
+  const FL: [F, string][] = [["all", "Toutes"], ["torecall", "À rappeler"], ["alert", "En alerte"], ...(role !== "maker" ? [["nomaker", "Sans faiseur"]] as [F, string][] : []), ["nc", "Nouveaux convertis"], ["na", "Nouveaux arrivants"], ["done", "Toutes les étapes"]];
   const makers = workers.filter(w => w.role === "maker" && (!fam || w.familyId === fam));
 
   return (
