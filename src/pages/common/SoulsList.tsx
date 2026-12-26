@@ -1,11 +1,13 @@
 import { isCampusAdmin } from "../../lib/types";
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import type { Soul } from "../../lib/types";
-import { STATUS_LABEL, ageBand, formatPhone, stepCount } from "../../lib/souls";
-import { Avatar, Dots, Loading, Top } from "../../components/ui";
+import { deleteSoulLogged } from "../../lib/api";
+import type { FollowStatus } from "../../lib/types";
+import { FOLLOW_LABEL, FOLLOW_ORDER, STATUS_LABEL, followOf, sortSouls, type SoulSort, ageBand, formatPhone, stepCount } from "../../lib/souls";
+import { Avatar, Dots, Loading, Sheet, Top, frError, usePager, useToast } from "../../components/ui";
 import { IDownload, IPlus, ISearch } from "../../components/Icons";
 import { downloadCsv, stamp } from "../../lib/export";
 import ImportSouls from "./ImportSouls";
@@ -34,7 +36,13 @@ export default function SoulsList() {
   const [params] = useSearchParams();
   const [fam, setFam] = useState(params.get("famille") ?? "");
   const [maker, setMaker] = useState(params.get("faiseur") ?? "");
-  if (loading) return <Loading />;
+  const [follow, setFollow] = useState<FollowStatus | "">("");
+  const [sort, setSort] = useState<SoulSort>("name");
+  // Suppression groupée (leader du campus et au-dessus) : null tant qu'on ne sélectionne pas.
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
   const role = profile!.role;
 
   let list = active.filter(s => (s.name + " " + s.phone + " " + s.neighborhood).toLowerCase().includes(q.toLowerCase()));
@@ -47,16 +55,35 @@ export default function SoulsList() {
   if (f === "done") list = list.filter(s => stepCount(s, settings) === settings.steps.length);
   if (fam) list = list.filter(s => s.familyId === fam);
   if (maker) list = list.filter(s => s.makerId === maker);
+  if (follow) list = list.filter(s => followOf(s) === follow);
+  list = sortSouls(list, sort, settings, streak);
+  const { shown, pager } = usePager(list, [q, f, fam, maker, follow, sort].join("|"));
+  if (loading) return <Loading />;
+  const canDelete = isCampusAdmin(role);
+  // On ne supprime que ce qui est encore visible dans la liste filtrée.
+  const chosen = picked ? list.filter(s => picked.has(s.id)) : [];
+  const toggle = (id: string) => setPicked(p => { const n = new Set(p); if (!n.delete(id)) n.add(id); return n; });
+  const allShown = shown.length > 0 && shown.every(s => picked?.has(s.id));
+  async function removeChosen() {
+    setBusy(true);
+    let done = 0;
+    try {
+      for (const s of chosen) { await deleteSoulLogged(profile!, s); done++; }
+      toast(`${done} fiche${done > 1 ? "s" : ""} supprimée${done > 1 ? "s" : ""}`);
+      setPicked(null); setConfirm(null);
+    } catch (e) { toast(`${done} supprimée${done > 1 ? "s" : ""}, puis erreur : ${frError(e)}`); }
+    finally { setBusy(false); }
+  }
 
   const FL: [F, string][] = [["all", "Toutes"], ["torecall", "À rappeler"], ["alert", "En alerte"], ...(role !== "maker" ? [["nomaker", "Sans faiseur"]] as [F, string][] : []), ["nc", "Nouveaux convertis"], ["na", "Nouveaux arrivants"], ["bapteme", "À baptiser"], ["done", "Toutes les étapes"]];
   const makers = workers.filter(w => w.role === "maker" && (!fam || w.familyId === fam));
 
   const exportCsv = () => {
     const impName = (id?: string | null) => impact.find(f => f.id === id)?.name ?? "";
-    const header = ["Nom", "Téléphone", "Sexe", "Âge", "Tranche d'âge", "Quartier", "Statut", "Famille", "Faiseur", "Étapes validées", "Étapes (détail)", "Famille d'impact", "Date d'arrivée", "Dernière invitation", "Ne plus contacter"];
+    const header = ["Nom", "Téléphone", "Sexe", "Âge", "Tranche d'âge", "Quartier", "Statut", "Suivi", "Famille", "Faiseur", "Étapes validées", "Étapes (détail)", "Famille d'impact", "Date d'arrivée", "Dernière invitation", "Ne plus contacter"];
     const rows = list.map(s => [
       s.name, formatPhone(s.phone), s.gender === "F" ? "Femme" : "Homme", s.age ?? "", ageBand(s.age) ?? "", s.neighborhood,
-      STATUS_LABEL[s.status], familyName(s.familyId), workerName(s.makerId),
+      STATUS_LABEL[s.status], FOLLOW_LABEL[followOf(s)], familyName(s.familyId), workerName(s.makerId),
       `${stepCount(s, settings)}/${settings.steps.length}`,
       settings.steps.filter(st => s.steps?.[st.id]).map(st => st.label).join(", "),
       impName(s.impactFamilyId), s.arrivalDate, s.lastInvite ?? "", s.noContact ? "oui" : "non"
@@ -76,29 +103,38 @@ export default function SoulsList() {
           ? `Prochaine${next.length > 1 ? "s" : ""} session${next.length > 1 ? "s" : ""} de baptême : ${next.slice(0, 3).map(d => new Date(d + "T00:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long" })).join(", ")}.`
           : "Aucune date de session de baptême enregistrée. Ajoute-les dans Réglages du campus."}</p>;
       })()}
-      {role !== "maker" && (
         <div className="grid2" style={{ marginBottom: 6 }}>
           {isCampusAdmin(role) && <div className="field" style={{ margin: 0 }}><select aria-label="Famille" value={fam} onChange={e => { setFam(e.target.value); setMaker(""); }}><option value="">Toutes les familles</option>{families.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>}
-          <div className="field" style={{ margin: 0 }}><select aria-label="Faiseur" value={maker} onChange={e => setMaker(e.target.value)}><option value="">Tous les faiseurs</option>{makers.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
+          {role !== "maker" && <div className="field" style={{ margin: 0 }}><select aria-label="Faiseur" value={maker} onChange={e => setMaker(e.target.value)}><option value="">Tous les faiseurs</option>{makers.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>}
+          <div className="field" style={{ margin: 0 }}><select aria-label="Où en est le suivi" value={follow} onChange={e => setFollow(e.target.value as FollowStatus | "")}><option value="">Tous les suivis</option>{FOLLOW_ORDER.map(k => <option key={k} value={k}>{FOLLOW_LABEL[k]}</option>)}</select></div>
+          <div className="field" style={{ margin: 0 }}><select aria-label="Trier" value={sort} onChange={e => setSort(e.target.value as SoulSort)}><option value="name">Trier : A à Z</option><option value="recent">Trier : dernières arrivées</option><option value="priority">Trier : à contacter d'abord</option><option value="steps">Trier : plus d'étapes validées</option></select></div>
         </div>
-      )}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, margin: "6px 2px" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8, margin: "6px 2px" }}>
         <p className="small" style={{ margin: 0 }}>{list.length} âme{list.length > 1 ? "s" : ""}</p>
-        <div className="btnrow" style={{ margin: 0, flex: "none" }}>
-          {role !== "maker" && <ImportSouls />}
+        <div className="btnrow" style={{ margin: 0, flex: "0 1 auto" }}>
+          {canDelete && list.length > 0 && !picked && <button className="btn ghost sm" style={{ flex: "none" }} onClick={() => setPicked(new Set())}>Sélectionner</button>}
+          {canDelete && <ImportSouls />}
           {list.length > 0 && <button className="btn ghost sm" style={{ flex: "none" }} onClick={exportCsv}><IDownload />Exporter (Excel)</button>}
         </div>
       </div>
+      {picked && <div className="card" style={{ marginBottom: 10 }}>
+        <b>{chosen.length} sélectionnée{chosen.length > 1 ? "s" : ""}</b>
+        <div className="btnrow" style={{ marginTop: 8 }}>
+          <button className="btn ghost sm" onClick={() => setPicked(p => { const n = new Set(p); shown.forEach(s => (allShown ? n.delete(s.id) : n.add(s.id))); return n; })}>{allShown ? "Désélectionner la page" : "Toute la page"}</button>
+          <button className="btn ghost sm" onClick={() => setPicked(null)}>Annuler</button>
+          <button className="btn danger sm" disabled={!chosen.length} onClick={() => setConfirm("")}>Supprimer</button>
+        </div></div>}
       {list.length ? (
-        <div className="list">{list.map(s => {
+        <div className="list">{shown.map(s => {
           const k = streak(s.id);
           return (
-            <Link key={s.id} className="row" to={`/ames/${s.id}`}>
-              <Avatar name={s.name} />
+            <Link key={s.id} className="row" to={`/ames/${s.id}`} {...(picked ? { role: "checkbox", "aria-checked": picked.has(s.id), onClick: (e: MouseEvent) => { e.preventDefault(); toggle(s.id); }, style: picked.has(s.id) ? { borderColor: "var(--accent)" } : undefined } : {})}>
+              {picked ? <input type="checkbox" tabIndex={-1} readOnly checked={picked.has(s.id)} style={{ width: 20, height: 20, flex: "none", pointerEvents: "none", accentColor: "var(--accent)" }} /> : <Avatar name={s.name} />}
               <span className="main-col">
                 <div className="name">{s.name}</div>
                 <div className="meta">
                   <span className={"chip " + s.status.toLowerCase()} title={STATUS_LABEL[s.status]}>{STATUS_LABEL[s.status]}</span>
+                  <span className={"chip" + (followOf(s) === "todo" ? " warn" : followOf(s) === "integrated" ? " ok" : "")}>{FOLLOW_LABEL[followOf(s)]}</span>
                   {k >= settings.absenceThreshold && <span className="chip warn">{k} absences</span>}
                   {role !== "maker" && <span>{workerName(s.makerId)}</span>}
                   {isCampusAdmin(role) && <span>· {familyName(s.familyId)}</span>}
@@ -108,6 +144,12 @@ export default function SoulsList() {
             </Link>);
         })}</div>
       ) : <div className="card empty">Aucune âme ne correspond.</div>}
+      {pager}
+      {confirm !== null && <Sheet title={`Supprimer ${chosen.length} fiche${chosen.length > 1 ? "s" : ""} ?`} onClose={() => !busy && setConfirm(null)}>
+        <p>{chosen.slice(0, 5).map(s => s.name).join(", ")}{chosen.length > 5 ? ` et ${chosen.length - 5} autre${chosen.length > 6 ? "s" : ""}` : ""}. Ces fiches et leur historique seront perdus pour toujours. Le journal du campus garde la trace de qui a supprimé, et quand. En cas de doute, préfère l'archivage.</p>
+        <div className="field"><label htmlFor="bulk-cf">Tape SUPPRIMER pour confirmer</label><input id="bulk-cf" value={confirm} onChange={e => setConfirm(e.target.value)} /></div>
+        <div className="btnrow"><button className="btn ghost" disabled={busy} onClick={() => setConfirm(null)}>Annuler</button><button className="btn danger" disabled={busy || confirm !== "SUPPRIMER" || !chosen.length} onClick={removeChosen}>{busy ? "Suppression…" : "Supprimer"}</button></div>
+      </Sheet>}
       <Link to="/ames/nouvelle" className="fab" aria-label="Enregistrer une nouvelle âme"><IPlus /></Link>
     </div>
   );

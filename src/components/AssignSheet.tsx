@@ -8,7 +8,7 @@ import { Sheet, frError, useToast } from "./ui";
 
 /** Attribution d'une âme : par défaut, seuls les faiseurs du même sexe que l'âme sont proposés. */
 export default function AssignSheet({ soul, onClose, onDone }: { soul: Soul; onClose: () => void; onDone?: () => void }) {
-  const { profile, familyName } = useSession();
+  const { profile, familyName, settings } = useSession();
   const { workers, active } = useScope();
   const toast = useToast();
   const [all, setAll] = useState(false);
@@ -37,7 +37,7 @@ export default function AssignSheet({ soul, onClose, onDone }: { soul: Soul; onC
     <Sheet title={soul.makerId ? `Transférer ${soul.name.split(" ")[0]} à un autre faiseur` : `Qui suivra ${soul.name.split(" ")[0]} ?`} onClose={onClose}>
       <p className="small" style={{ marginTop: 0 }}>{soul.gender === "F" ? "Femme" : "Homme"}{soul.age != null ? ` · ${soul.age} ans (${band})` : " · âge non renseigné"} · famille {familyName(soul.familyId)}. {all ? "Tous les faiseurs de la famille." : `Seules les ${genderWord} sont proposé(e)s.`} Les faiseurs de la même tranche d'âge sont en tête ; le chiffre indique combien d'âmes chacun suit déjà.{soul.makerId ? " Tout l'historique suit l'âme, et les deux faiseurs sont prévenus." : ""}</p>
       <div className="opts">
-        {shown.map(w => <button key={w.id} disabled={busy || w.id === soul.makerId} onClick={() => pick(w.id)}>{w.name}{w.gender !== soul.gender && <span className="chip warn">{w.gender === "F" ? "Femme" : w.gender === "H" ? "Homme" : "Sexe non indiqué"}</span>}{sameBand(w) && <span className="chip ok">Même tranche d'âge</span>}<span className="small">{w.age != null ? `${w.age} ans · ` : ""}{loadOf(w.id)} âmes{w.id === soul.makerId ? " · actuel" : ""}</span></button>)}
+        {shown.map(w => <button key={w.id} disabled={busy || w.id === soul.makerId} onClick={() => pick(w.id)}>{w.name}{w.gender !== soul.gender && <span className="chip warn">{w.gender === "F" ? "Femme" : w.gender === "H" ? "Homme" : "Sexe non indiqué"}</span>}{sameBand(w) && <span className="chip ok">Même tranche d'âge</span>}{w.id !== soul.makerId && loadOf(w.id) >= settings.maxSouls && <span className="chip warn">Complet</span>}<span className="small">{w.age != null ? `${w.age} ans · ` : ""}{loadOf(w.id)} âmes{w.id === soul.makerId ? " · actuel" : ""}</span></button>)}
         {shown.length === 0 && <p className="small">Aucun{soul.gender === "F" ? "e faiseuse" : " faiseur homme"} dans cette famille. Invite-en un depuis Équipe, ou affiche tous les faiseurs.</p>}
         {!all && pool.length > same.length && <button onClick={() => setAll(true)} style={{ color: "var(--accent)" }}>Afficher tous les faiseurs</button>}
         {soul.makerId && <button disabled={busy} onClick={() => pick(null)}>Retirer l'attribution</button>}

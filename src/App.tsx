@@ -34,6 +34,7 @@ const Archives = lazy(() => import("./pages/common/Archives"));
 const FamilyDetail = lazy(() => import("./pages/admin/FamilyDetail"));
 const ImpactFamilies = lazy(() => import("./pages/admin/ImpactFamilies"));
 const Invitations = lazy(() => import("./pages/common/Invitations"));
+const Inviters = lazy(() => import("./pages/common/Inviters"));
 const Overview = lazy(() => import("./pages/admin/Overview"));
 
 const HOME: Record<Role, string> = { maker: "/aujourdhui", shepherd: "/famille", assistant: "/famille", admin: "/eglise", master: "/campus", pastor: "/campus" };
@@ -87,6 +88,7 @@ export default function App() {
           {(leader || admin) && <Route path="/programme" element={<Schedule />} />}
           {(leader || admin) && <Route path="/archives" element={<Archives />} />}
           {(leader || admin) && <Route path="/rapport-dimanche" element={<SundayFigures />} />}
+          {(leader || admin) && <Route path="/inviteurs" element={<Inviters />} />}
           {(role === "shepherd" || admin) && <Route path="/equipe" element={<Team />} />}
           {leader && <Route path="/famille" element={<FamilyHome />} />}
           {admin && <Route path="/eglise" element={<Church />} />}

@@ -246,7 +246,11 @@ service cloud.firestore {
         || leads(request.resource.data.campusId, request.resource.data.familyId)
         || (isMaker() && request.resource.data.campusId == myCampus() && request.resource.data.makerId == request.auth.uid
             && get(/databases/$(database)/documents/souls/$(request.resource.data.soulId)).data.makerId == request.auth.uid);
-      allow delete: if isAdminOf(resource.data.campusId);
+      // « Annuler » un pointage : par ceux qui peuvent le modifier.
+      allow delete: if isAdminOf(resource.data.campusId)
+        || leads(resource.data.campusId, resource.data.familyId)
+        || (isMaker() && resource.data.campusId == myCampus() && resource.data.makerId == request.auth.uid
+            && get(/databases/$(database)/documents/souls/$(resource.data.soulId)).data.makerId == request.auth.uid);
     }
 
     // ---------- Notifications dans l'app ----------
