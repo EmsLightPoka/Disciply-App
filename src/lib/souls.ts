@@ -47,4 +47,43 @@ export function normalizePhone(p: string) { return p.replace(/[^\d+]/g, ""); }
 export function telHref(p: string) { const n = normalizePhone(p); return `tel:${n.startsWith("+") || n.length > 9 ? n : "+237" + n}`; }
 export function waHref(p: string) { let n = normalizePhone(p).replace(/^\+/, ""); if (n.length <= 9) n = "237" + n; return `https://wa.me/${n}`; }
 
+/** Numéro étranger (déjà en indicatif international, hors Cameroun) : on le laisse tel quel. */
+function isForeign(p: string) { const n = normalizePhone(p); return n.startsWith("+") && !n.startsWith("+237") && !n.startsWith("237"); }
+
+/** Numéro national à 9 chiffres (le +237, le 237 ou un 0 de tête sont retirés). Vide si ce n'est pas un numéro camerounais exploitable. */
+export function nationalPhone(p: string): string {
+  if (!p) return "";
+  let n = normalizePhone(p).replace(/^\+/, "");
+  if (n.startsWith("237")) n = n.slice(3);
+  n = n.replace(/^0+/, "");
+  return n;
+}
+
+/** Deux numéros désignent-ils la même personne ? (comparaison sur le numéro national à 9 chiffres) */
+export function samePhone(a: string, b: string): boolean {
+  const x = nationalPhone(a), y = nationalPhone(b);
+  if (x.length < 8 || y.length < 8) return false;
+  return x === y || x.endsWith(y) || y.endsWith(x);
+}
+
+/** Message d'erreur si le numéro n'est pas valide, sinon null. Un champ vide est accepté (le téléphone est facultatif). */
+export function phoneError(p: string): string | null {
+  const raw = (p ?? "").trim();
+  if (!raw) return null;
+  if (isForeign(raw)) return null;
+  const n = nationalPhone(raw);
+  if (n.length !== 9) return "Un numéro camerounais a 9 chiffres (ex. 6 95 00 00 00). Pour l'étranger, mets l'indicatif, ex. +33…";
+  if (!/^[26]/.test(n)) return "Un numéro camerounais commence par 6 (mobile) ou 2 (fixe).";
+  return null;
+}
+
+/** Affichage lisible : « 6 95 00 00 00 » (national) ou le numéro étranger tel quel. */
+export function formatPhone(p: string): string {
+  if (!p) return "";
+  if (isForeign(p)) return normalizePhone(p);
+  const n = nationalPhone(p);
+  if (n.length !== 9) return p;
+  return `${n[0]} ${n.slice(1, 3)} ${n.slice(3, 5)} ${n.slice(5, 7)} ${n.slice(7, 9)}`;
+}
+
 export const STATUS_LABEL = { NC: "Nouveau converti", NA: "Nouvel arrivant" } as const;

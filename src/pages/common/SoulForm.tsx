@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useSession } from "../../lib/session";
 import type { Soul } from "../../lib/types";
 import { today } from "../../lib/dates";
-import { ageBand } from "../../lib/souls";
+import { ageBand, phoneError } from "../../lib/souls";
 
 export type SoulFields = Pick<Soul, "name" | "phone" | "gender" | "neighborhood" | "status" | "service" | "arrivalDate" | "inviter" | "young" | "age">;
 
@@ -14,12 +14,18 @@ export default function SoulForm({ initial, onSubmit, submitLabel, busy, short, 
     name: "", phone: "", gender: "F", neighborhood: "", status: "NC", service: settings.services[0] ?? "", arrivalDate: today(), inviter: "", young: false, age: null, ...initial
   });
   const set = <K extends keyof SoulFields>(k: K, v: SoulFields[K]) => setD(x => ({ ...x, [k]: v }));
-  function submit(e: FormEvent) { e.preventDefault(); onSubmit({ ...d, young: d.age != null ? d.age < 25 : !!d.young, name: d.name.trim(), phone: d.phone.trim(), neighborhood: d.neighborhood.trim(), inviter: d.inviter?.trim() ?? "" }); }
+  const phoneErr = phoneError(d.phone);
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (phoneErr) return;
+    onSubmit({ ...d, young: d.age != null ? d.age < 25 : !!d.young, name: d.name.trim(), phone: d.phone.trim(), neighborhood: d.neighborhood.trim(), inviter: d.inviter?.trim() ?? "" });
+  }
 
   return (
     <form onSubmit={submit}>
       <div className="field"><label htmlFor="f-name">Nom et prénom</label><input id="f-name" required value={d.name} onChange={e => set("name", e.target.value)} autoComplete="off" /></div>
-      <div className="field"><label htmlFor="f-phone">Téléphone</label><input id="f-phone" inputMode="tel" value={d.phone} onChange={e => set("phone", e.target.value)} placeholder="6 XX XX XX XX" /></div>
+      <div className="field"><label htmlFor="f-phone">Téléphone</label><input id="f-phone" inputMode="tel" value={d.phone} onChange={e => set("phone", e.target.value)} placeholder="6 95 00 00 00" aria-invalid={!!phoneErr} aria-describedby="f-phone-err" />
+        {phoneErr && <span className="hint err" id="f-phone-err">{phoneErr}</span>}</div>
       <div className="field"><label>Statut</label><div className="toggle">
         <button type="button" aria-pressed={d.status === "NC"} onClick={() => set("status", "NC")}>Nouveau converti</button>
         <button type="button" aria-pressed={d.status === "NA"} onClick={() => set("status", "NA")}>Nouvel arrivant</button></div></div>
@@ -36,7 +42,7 @@ export default function SoulForm({ initial, onSubmit, submitLabel, busy, short, 
       {!short && <>
         <div className="field"><label htmlFor="f-inviter">Invitée par</label><input id="f-inviter" value={d.inviter ?? ""} onChange={e => set("inviter", e.target.value)} placeholder="Nom de la personne qui l'a invitée" /></div>
       </>}
-      <button className="btn primary block" disabled={busy}>{submitLabel}</button>
+      <button className="btn primary block" disabled={busy || !!phoneErr}>{submitLabel}</button>
     </form>
   );
 }
