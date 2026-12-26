@@ -1,37 +1,40 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useSession } from "./lib/session";
 import { ScopeProvider } from "./lib/scope";
 import { isCampusAdmin, isLeader, type Role } from "./lib/types";
 import { Loading } from "./components/ui";
 import Shell from "./components/Shell";
+// Les écrans d'authentification restent chargés d'emblée (petits, affichés en premier).
 import Login from "./pages/auth/Login";
 import ForgotPassword from "./pages/auth/ForgotPassword";
 import AcceptInvite from "./pages/auth/AcceptInvite";
 import Setup from "./pages/auth/Setup";
 import NoAccess from "./pages/auth/NoAccess";
-import Today from "./pages/maker/Today";
-import SoulsList from "./pages/common/SoulsList";
-import SoulDetail from "./pages/common/SoulDetail";
-import NewSoul from "./pages/common/NewSoul";
-import Sunday from "./pages/common/Sunday";
-import SundayFigures from "./pages/common/Report";
-import Reports from "./pages/common/Reports";
-import Notifications from "./pages/common/Notifications";
-import Profile from "./pages/common/Profile";
-import More from "./pages/common/More";
-import FamilyHome from "./pages/shepherd/FamilyHome";
-import ToAssign from "./pages/shepherd/ToAssign";
-import Team from "./pages/common/Team";
-import Schedule from "./pages/common/Schedule";
-import Church from "./pages/admin/Church";
-import Families from "./pages/admin/Families";
-import Settings from "./pages/admin/Settings";
-import Campuses from "./pages/admin/Campuses";
-import Archives from "./pages/common/Archives";
-import FamilyDetail from "./pages/admin/FamilyDetail";
-import ImpactFamilies from "./pages/admin/ImpactFamilies";
-import Invitations from "./pages/common/Invitations";
-import Overview from "./pages/admin/Overview";
+// Les écrans de l'application sont chargés à la demande : la première ouverture est plus rapide.
+const Today = lazy(() => import("./pages/maker/Today"));
+const SoulsList = lazy(() => import("./pages/common/SoulsList"));
+const SoulDetail = lazy(() => import("./pages/common/SoulDetail"));
+const NewSoul = lazy(() => import("./pages/common/NewSoul"));
+const Sunday = lazy(() => import("./pages/common/Sunday"));
+const SundayFigures = lazy(() => import("./pages/common/Report"));
+const Reports = lazy(() => import("./pages/common/Reports"));
+const Notifications = lazy(() => import("./pages/common/Notifications"));
+const Profile = lazy(() => import("./pages/common/Profile"));
+const More = lazy(() => import("./pages/common/More"));
+const FamilyHome = lazy(() => import("./pages/shepherd/FamilyHome"));
+const ToAssign = lazy(() => import("./pages/shepherd/ToAssign"));
+const Team = lazy(() => import("./pages/common/Team"));
+const Schedule = lazy(() => import("./pages/common/Schedule"));
+const Church = lazy(() => import("./pages/admin/Church"));
+const Families = lazy(() => import("./pages/admin/Families"));
+const Settings = lazy(() => import("./pages/admin/Settings"));
+const Campuses = lazy(() => import("./pages/admin/Campuses"));
+const Archives = lazy(() => import("./pages/common/Archives"));
+const FamilyDetail = lazy(() => import("./pages/admin/FamilyDetail"));
+const ImpactFamilies = lazy(() => import("./pages/admin/ImpactFamilies"));
+const Invitations = lazy(() => import("./pages/common/Invitations"));
+const Overview = lazy(() => import("./pages/admin/Overview"));
 
 const HOME: Record<Role, string> = { maker: "/aujourdhui", shepherd: "/famille", assistant: "/famille", admin: "/eglise", master: "/campus", pastor: "/campus" };
 
@@ -67,6 +70,7 @@ export default function App() {
   return (
     <ScopeProvider>
       <Shell>
+        <Suspense fallback={<Loading />}>
         <Routes>
           {["/", "/connexion", "/installation", "/invitation/:id"].map(p => <Route key={p} path={p} element={<Navigate to={home} replace />} />)}
           <Route path="/ames" element={<SoulsList />} />
@@ -94,6 +98,7 @@ export default function App() {
           {(role === "master" || role === "pastor") && <Route path="/campus" element={<Campuses />} />}
           <Route path="*" element={<Navigate to={home} replace />} />
         </Routes>
+        </Suspense>
       </Shell>
     </ScopeProvider>
   );

@@ -16,6 +16,7 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run test:unit
       - run: npm run test:rules
       - run: npm run build
 
