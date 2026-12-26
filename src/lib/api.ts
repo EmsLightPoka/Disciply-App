@@ -210,6 +210,11 @@ export async function deleteSoulLogged(me: UserProfile, soul: Soul) {
   await deleteDoc(doc(db, "souls", soul.id));
 }
 /** Une âme devenue faiseur de disciples. */
+/** Passation : réattribue en bloc les âmes d'un faiseur qui s'en va (vers un autre faiseur, ou dans « À attribuer » si null). */
+export async function reassignSouls(me: UserProfile, souls: Soul[], toMakerId: string | null, toName: string) {
+  const text = toMakerId ? `Réattribuée à ${toName} (passation)` : "Remise dans « À attribuer » (passation)";
+  await Promise.all(souls.map(s => updateDoc(doc(db, "souls", s.id), { makerId: toMakerId, history: hist(me.id, text), ...stamp(me.id) })));
+}
 export const soulBecameMaker = (uid: string, soulId: string) =>
   updateDoc(doc(db, "souls", soulId), { state: "established", becameMaker: true, exitDate: today(), history: hist(uid, "Devenue faiseur de disciples"), ...stamp(uid) });
 

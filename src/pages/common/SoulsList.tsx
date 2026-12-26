@@ -3,13 +3,21 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
+import type { Soul } from "../../lib/types";
 import { STATUS_LABEL, ageBand, formatPhone, stepCount } from "../../lib/souls";
 import { Avatar, Dots, Loading, Top } from "../../components/ui";
 import { IDownload, IPlus, ISearch } from "../../components/Icons";
 import { downloadCsv, stamp } from "../../lib/export";
 import ImportSouls from "./ImportSouls";
 
-type F = "all" | "torecall" | "alert" | "nomaker" | "nc" | "na" | "done";
+type F = "all" | "torecall" | "alert" | "nomaker" | "nc" | "na" | "bapteme" | "done";
+
+/** Candidate au baptême : étape « Baptême » pas encore validée mais l'étape juste avant l'est (ou c'est la première). */
+function toBaptize(s: Soul, steps: { id: string }[]): boolean {
+  const i = steps.findIndex(st => st.id === "bapteme" || st.id.includes("bapt"));
+  if (i < 0 || s.steps?.[steps[i].id]) return false;
+  return i === 0 || !!s.steps?.[steps[i - 1].id];
+}
 
 /** À rappeler cette semaine : pas de refus de contact, et soit en absence, soit sans contact depuis 7 jours. */
 function toRecall(lastContact: { at: string } | null | undefined, inAlert: boolean): boolean {
@@ -35,11 +43,12 @@ export default function SoulsList() {
   if (f === "nomaker") list = list.filter(s => !s.makerId);
   if (f === "nc") list = list.filter(s => s.status === "NC");
   if (f === "na") list = list.filter(s => s.status === "NA");
+  if (f === "bapteme") list = list.filter(s => toBaptize(s, settings.steps));
   if (f === "done") list = list.filter(s => stepCount(s, settings) === settings.steps.length);
   if (fam) list = list.filter(s => s.familyId === fam);
   if (maker) list = list.filter(s => s.makerId === maker);
 
-  const FL: [F, string][] = [["all", "Toutes"], ["torecall", "À rappeler"], ["alert", "En alerte"], ...(role !== "maker" ? [["nomaker", "Sans faiseur"]] as [F, string][] : []), ["nc", "Nouveaux convertis"], ["na", "Nouveaux arrivants"], ["done", "Toutes les étapes"]];
+  const FL: [F, string][] = [["all", "Toutes"], ["torecall", "À rappeler"], ["alert", "En alerte"], ...(role !== "maker" ? [["nomaker", "Sans faiseur"]] as [F, string][] : []), ["nc", "Nouveaux convertis"], ["na", "Nouveaux arrivants"], ["bapteme", "À baptiser"], ["done", "Toutes les étapes"]];
   const makers = workers.filter(w => w.role === "maker" && (!fam || w.familyId === fam));
 
   const exportCsv = () => {
