@@ -340,7 +340,7 @@ export const TEMPLATES: BilletTemplate[] = [
       const v = ctx.createLinearGradient(0, 0, 0, H); v.addColorStop(0, "rgba(20,6,40,.55)"); v.addColorStop(.5, "rgba(20,6,40,.72)"); v.addColorStop(1, "rgba(20,6,40,.85)");
       ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
       ctx.textAlign = "left"; ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = '600 44px "Plus Jakarta Sans", sans-serif'; ctx.fillText(nameLine(c), 90, 430);
-      ctx.fillStyle = "#fff"; ctx.font = '800 104px "Plus Jakarta Sans", sans-serif'; let y = wr(ctx, c.title, 90, 550, W - 180, 116);
+      ctx.fillStyle = "#fff"; ctx.font = '800 104px "Plus Jakarta Sans", sans-serif'; let y = wr(ctx, "Tu es mon invité !", 90, 550, W - 180, 116);
       const bar = ctx.createLinearGradient(90, 0, 350, 0); bar.addColorStop(0, "#FEC604"); bar.addColorStop(1, "#FF7203"); ctx.fillStyle = bar; ctx.fillRect(90, y - 48, 260, 12);
       ctx.fillStyle = "#fff"; ctx.font = '600 54px "Plus Jakarta Sans", sans-serif'; y = wr(ctx, c.subtitle, 90, y + 70, W - 180, 66);
       ctx.font = '500 46px "Plus Jakarta Sans", sans-serif'; y = wr(ctx, c.dateLabel, 90, y + 24, W - 180, 60);
