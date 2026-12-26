@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import { createFamily, updateFamily } from "../../lib/api";
+import { groupLink } from "../../lib/souls";
 import type { Family } from "../../lib/types";
 import { Avatar, Sheet, Top, frError, useToast } from "../../components/ui";
 import { IPlus } from "../../components/Icons";
@@ -14,16 +15,19 @@ export default function Families() {
   const [edit, setEdit] = useState<Family | "new" | null>(null);
   const [name, setName] = useState("");
   const [shepherdId, setShepherdId] = useState("");
+  const [group, setGroup] = useState("");
   const [busy, setBusy] = useState(false);
 
   const [params, setParams] = useSearchParams();
   useEffect(() => { const id = params.get("modifier"); const f = id && families.find(x => x.id === id); if (f) { open(f); setParams({}, { replace: true }); } }, [params, families]); // eslint-disable-line react-hooks/exhaustive-deps
-  function open(f: Family | "new") { setEdit(f); setName(f === "new" ? "" : f.name); setShepherdId(f === "new" ? "" : f.shepherdId ?? ""); }
+  function open(f: Family | "new") { setEdit(f); setName(f === "new" ? "" : f.name); setShepherdId(f === "new" ? "" : f.shepherdId ?? ""); setGroup(f === "new" ? "" : f.whatsapp ?? ""); }
   async function save() {
+    const whatsapp = group.trim() ? groupLink(group) : null;
+    if (group.trim() && !whatsapp) return toast("Le lien du groupe doit commencer par https://chat.whatsapp.com/");
     setBusy(true);
     try {
-      if (edit === "new") await createFamily(campusId!, name.trim(), shepherdId || null);
-      else if (edit) await updateFamily(edit.id, { name: name.trim(), shepherdId: shepherdId || null });
+      if (edit === "new") { const ref = await createFamily(campusId!, name.trim(), shepherdId || null); if (whatsapp) await updateFamily(ref.id, { whatsapp }); }
+      else if (edit) await updateFamily(edit.id, { name: name.trim(), shepherdId: shepherdId || null, whatsapp });
       toast("Famille enregistrée"); setEdit(null);
     } catch (e) { toast(frError(e)); } finally { setBusy(false); }
   }
@@ -46,6 +50,7 @@ export default function Families() {
           <div className="field"><label htmlFor="fn">Nom</label><input id="fn" value={name} onChange={e => setName(e.target.value)} placeholder="Ex. Amour" /></div>
           <div className="field"><label htmlFor="fs">Berger</label><select id="fs" value={shepherdId} onChange={e => setShepherdId(e.target.value)}>
             <option value="">À définir</option>{shepherds.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
+          <div className="field"><label htmlFor="fg">Lien du groupe WhatsApp (facultatif)</label><input id="fg" type="url" value={group} onChange={e => setGroup(e.target.value)} placeholder="https://chat.whatsapp.com/…" /><span className="hint">Dans WhatsApp : nom du groupe, « Inviter via un lien », « Copier le lien ».</span></div>
           <button className="btn primary block" disabled={busy || !name.trim()} onClick={save}>Enregistrer</button>
         </Sheet>)}
     </div>
