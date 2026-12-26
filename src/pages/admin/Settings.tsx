@@ -13,8 +13,8 @@ export default function Settings() {
   const [s, setS] = useState<S>(settings);
   const [busy, setBusy] = useState(false);
   useEffect(() => setS(settings), [settings]);
-  const lines = (k: "absenceReasons" | "exitReasons" | "services" | "formations" | "difficulties") => s[k].join("\n");
-  const setLines = (k: "absenceReasons" | "exitReasons" | "services" | "formations" | "difficulties", v: string) => setS({ ...s, [k]: v.split("\n").map(x => x.trimStart()).filter((x, i, a) => x || i === a.length - 1) });
+  const lines = (k: "absenceReasons" | "exitReasons" | "services" | "formations" | "difficulties" | "departments" | "pcncLevels") => s[k].join("\n");
+  const setLines = (k: "absenceReasons" | "exitReasons" | "services" | "formations" | "difficulties" | "departments" | "pcncLevels", v: string) => setS({ ...s, [k]: v.split("\n").map(x => x.trimStart()).filter((x, i, a) => x || i === a.length - 1) });
   const setStep = (i: number, p: Partial<Step>) => setS({ ...s, steps: s.steps.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const move = (i: number, d: number) => { const st = [...s.steps]; const [x] = st.splice(i, 1); st.splice(i + d, 0, x); setS({ ...s, steps: st }); };
 
@@ -27,7 +27,7 @@ export default function Settings() {
     setBusy(true);
     const clean = (a: string[]) => a.map(x => x.trim()).filter(Boolean);
     try {
-      await saveSettings(campusId!, { ...s, formations: clean(s.formations), difficulties: clean(s.difficulties), absenceReasons: clean(s.absenceReasons), exitReasons: clean(s.exitReasons), services: clean(s.services), steps: s.steps.filter(x => x.label.trim()), baptismDates: clean(s.baptismDates ?? []).sort() });
+      await saveSettings(campusId!, { ...s, formations: clean(s.formations), difficulties: clean(s.difficulties), absenceReasons: clean(s.absenceReasons), exitReasons: clean(s.exitReasons), services: clean(s.services), departments: clean(s.departments), pcncLevels: clean(s.pcncLevels), steps: s.steps.filter(x => x.label.trim()), baptismDates: clean(s.baptismDates ?? []).sort() });
       toast("Réglages enregistrés");
     } catch (e) { toast(frError(e)); } finally { setBusy(false); }
   }
@@ -37,7 +37,9 @@ export default function Settings() {
       <Top title="Réglages du campus" />
       <div className="card">
         <div className="field"><label htmlFor="cn">Nom de l'église</label><input id="cn" value={s.churchName} onChange={e => setS({ ...s, churchName: e.target.value })} /></div>
-        <div className="field"><label htmlFor="th">Alerte après combien de dimanches d'absence de suite ?</label><input id="th" type="number" min={1} max={10} value={s.absenceThreshold} onChange={e => setS({ ...s, absenceThreshold: Math.max(1, Number(e.target.value) || 3) })} /></div>
+        <div className="field"><label htmlFor="th">Alerte après combien de dimanches d'absence de suite ?</label><input id="th" type="number" min={1} max={20} value={s.absenceThreshold} onChange={e => setS({ ...s, absenceThreshold: Math.min(20, Math.max(1, Number(e.target.value) || 3)) })} /></div>
+        <div className="field"><label htmlFor="rg">Étape Régularité : combien de dimanches de présence de suite ?</label><input id="rg" type="number" min={1} max={26} value={s.regularityGoal} onChange={e => setS({ ...s, regularityGoal: Math.min(26, Math.max(1, Number(e.target.value) || 1)) })} /></div>
+        <div className="field"><label htmlFor="ms">Combien d'âmes au maximum par faiseur ?</label><input id="ms" type="number" min={1} max={100} value={s.maxSouls} onChange={e => setS({ ...s, maxSouls: Math.min(100, Math.max(1, Number(e.target.value) || 1)) })} /><span className="hint">Au-delà, il est signalé comme surchargé. Rien n'est bloqué.</span></div>
       </div>
 
       <div className="eyebrow">Étapes de croissance, dans l'ordre</div>
@@ -73,6 +75,8 @@ export default function Settings() {
         <div className="field"><label htmlFor="er">Motifs de sortie (un par ligne)</label><textarea id="er" value={lines("exitReasons")} onChange={e => setLines("exitReasons", e.target.value)} /></div>
         <div className="field"><label htmlFor="sv">Cultes du dimanche (un par ligne)</label><textarea id="sv" value={lines("services")} onChange={e => setLines("services", e.target.value)} /></div>
         <div className="field"><label htmlFor="fo">Formations suivies (une par ligne)</label><textarea id="fo" value={lines("formations")} onChange={e => setLines("formations", e.target.value)} /></div>
+        <div className="field"><label htmlFor="dp">Départements, pour l'étape Service (un par ligne)</label><textarea id="dp" value={lines("departments")} onChange={e => setLines("departments", e.target.value)} /></div>
+        <div className="field"><label htmlFor="pl">Niveaux PCNC, pour l'étape PCNC (un par ligne)</label><textarea id="pl" value={lines("pcncLevels")} onChange={e => setLines("pcncLevels", e.target.value)} /></div>
         <div className="field"><label htmlFor="di">Types de difficultés (un par ligne)</label><textarea id="di" value={lines("difficulties")} onChange={e => setLines("difficulties", e.target.value)} /></div>
       </div>
       <div className="eyebrow">Messages</div>

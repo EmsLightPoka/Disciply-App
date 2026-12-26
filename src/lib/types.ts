@@ -59,6 +59,13 @@ export interface Settings {
   steps: Step[];
   absenceReasons: string[];
   exitReasons: string[];
+  /** Nombre d'âmes à partir duquel un faiseur est signalé comme surchargé. */
+  maxSouls: number;
+  /** Étape Régularité : dimanches de présence de suite à atteindre. */
+  regularityGoal: number;
+  /** Choix proposés à l'étape Service et à l'étape PCNC. */
+  departments: string[];
+  pcncLevels: string[];
   services: string[];
   formations: string[];
   difficulties: string[];
@@ -136,6 +143,8 @@ export interface FamilyReport {
   sentAt?: Timestamp;
 }
 
+/** À contacter → Contactée → En suivi → Intégrée. */
+export type FollowStatus = "todo" | "contacted" | "following" | "integrated";
 export type SoulStatus = "NC" | "NA";
 export type SoulState = "active" | "exited" | "established";
 
@@ -179,6 +188,11 @@ export interface Soul {
   exitReason?: string;
   exitDate?: string;
   inviter?: string;
+  /** Fiche de la personne qui a invité, si elle est connue de l'app (ouvrier ou âme suivie). */
+  inviterId?: string | null;
+  inviterKind?: "worker" | "soul" | null;
+  /** Où en est le suivi, choisi à la main. Sans choix, il se déduit des appels (voir followOf). */
+  follow?: { status: FollowStatus; at: string; by: string } | null;
   /** Moins de 25 ans : peut aller dans une famille d'impact jeunes (mardi). */
   young?: boolean;
   age?: number | null;
@@ -275,6 +289,10 @@ export const DEFAULT_SETTINGS: Settings = {
     { id: "service", label: "Service", description: "Sert dans un département", detailLabel: "Département" },
     { id: "pcnc", label: "PCNC", description: "Parcours de formation", detailLabel: "Niveau" }
   ],
+  maxSouls: 10,
+  regularityGoal: 4,
+  departments: ["Accueil", "Audiovisuel", "Entretien", "Librairie", "Logistique", "Sécurité", "Restauration", "Communication-média", "Coordination", "Impact santé", "Solidarité", "Protocole", "MSDP (Ministère de la Santé Divine et Prière)", "Sainte-cène", "Chorale", "Soins pastoraux", "Secrétariat / ressources humaines / accès aux données", "Finance / comptabilité", "MIJ (Ministère Impact Junior)", "Modération"],
+  pcncLevels: ["PCNC 001 : Bienvenue dans le Royaume", "PCNC 101 : Fondements de la Foi", "PCNC 201 : Maturité Spirituelle", "PCNC 301 : Découverte du Ministère", "PCNC 401 : Mission & Leadership"],
   absenceReasons: ["Malade", "En voyage", "Travail", "Injoignable", "Autre culte", "Autre raison"],
   exitReasons: ["Déménagement", "Injoignable", "A rejoint une autre église", "Ne souhaite plus être suivie", "En intercession", "Autre raison"],
   services: ["1er culte", "2e culte", "3e culte", "Culte EJP"],

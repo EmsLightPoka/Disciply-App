@@ -20,6 +20,11 @@ Elle s'utilise dans le navigateur, sur téléphone comme sur ordinateur, et s'in
 - **Transférer une âme.** Le berger, l'assistant ou le leader la fait passer d'un faiseur à un autre depuis sa fiche. L'historique et les présences suivent ; les deux faiseurs sont prévenus.
 - **Groupe WhatsApp de la famille.** Le berger enregistre le lien d'invitation du groupe ; la fiche de l'âme l'envoie par WhatsApp. WhatsApp ne permet pas à une application d'ajouter quelqu'un directement.
 - **Promouvoir une âme.** Le berger ou le leader crée son compte de faiseur depuis sa fiche, à tout moment.
+- **Réintégrer une âme archivée.** Même faiseur, autre faiseur, autre famille, ou « À attribuer ».
+- **Où en est le suivi.** À contacter, Contactée, En suivi, Intégrée : choisi sur la fiche, ou déduit des appels.
+- **Faiseurs surchargés.** Le seuil (10 âmes au départ) se règle dans Réglages ; rien n'est bloqué.
+- **Qui invite ?** Classement des ouvriers, des âmes suivies et des contacts externes qui amènent des âmes.
+- **Import Excel.** Le leader du campus télécharge un modèle, le remplit et l'importe (.xlsx ou .csv). Lecture et écriture dans `src/lib/xlsx.ts`, chargées à la demande.
 - **Rapport du lundi.** Chaque faiseur envoie son rapport ; le berger voit qui l'a envoyé, obtient un texte compilé au format fixe et l'envoie au pasteur.
 - **Notifications** dans l'application (cloche). Les notifications sur le téléphone viendront ensuite (elles demandent le forfait Blaze et des Cloud Functions).
 - Connexion par e-mail et mot de passe. Les comptes se créent uniquement par invitation (lien à envoyer par WhatsApp).

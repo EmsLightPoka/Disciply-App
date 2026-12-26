@@ -44,6 +44,11 @@ export function parseCsv(text: string): { headers: string[]; rows: Record<string
     else field += c;
   }
   if (field.length || row.length) { row.push(field); records.push(row); }
+  return toTable(records);
+}
+
+/** Lignes brutes (CSV ou Excel) vers des lignes nommées par les titres de colonnes. */
+function toTable(records: string[][]): { headers: string[]; rows: Record<string, string>[] } {
   const nonEmpty = records.filter(r => r.some(x => x.trim()));
   if (!nonEmpty.length) return { headers: [], rows: [] };
   const headers = nonEmpty[0].map(h => h.trim());
@@ -53,6 +58,40 @@ export function parseCsv(text: string): { headers: string[]; rows: Record<string
     return o;
   });
   return { headers, rows };
+}
+
+/** Lit un fichier Excel (.xlsx) ou CSV. La bibliothèque Excel n'est chargée qu'à ce moment. */
+export async function readTable(file: File): Promise<{ headers: string[]; rows: Record<string, string>[] }> {
+  if (!/\.xlsx$/i.test(file.name)) return parseCsv(await file.text());
+  const { readXlsx } = await import("./xlsx");
+  return toTable(readXlsx(new Uint8Array(await file.arrayBuffer())));
+}
+export const TABLE_ACCEPT = ".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/** Télécharge un modèle Excel à remplir. */
+export async function downloadTemplate(filename: string, sheet: string, rows: string[][]): Promise<void> {
+  const { writeXlsx } = await import("./xlsx");
+  const url = URL.createObjectURL(new Blob([writeXlsx(sheet, rows).slice()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Date d'un fichier importé en AAAA-MM-JJ : 2026-12-20, 20/12/2026, 20-12-26 ou nombre de jours Excel. Null si illisible. */
+export function parseDate(raw: string): string | null {
+  const v = raw.trim();
+  const make = (y: number, m: number, d: number) => {
+    const t = new Date(Date.UTC(y, m - 1, d));
+    return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? t.toISOString().slice(0, 10) : null;
+  };
+  let m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return make(+m[1], +m[2], +m[3]);
+  m = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/);
+  if (m) return make(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
+  // Excel compte les jours depuis le 30/12/1899.
+  if (/^\d{5}(\.\d+)?$/.test(v)) return new Date(Date.UTC(1899, 11, 30) + Math.floor(+v) * 864e5).toISOString().slice(0, 10);
+  return null;
 }
 
 /** Retrouve une valeur de colonne quels que soient les accents, la casse et les espaces. */

@@ -9,12 +9,15 @@ import { createAccountNow, createInvitation, inviteLink, reassignSouls, soulBeca
 import { waLink } from "../../lib/invite";
 import { stepCount } from "../../lib/souls";
 import { ROLE_LABEL, isCampusAdmin, type Invitation, type Role, type Soul, type UserProfile } from "../../lib/types";
-import { Avatar, BigPhoto, Sheet, Top, copyText, frError, shareText, useToast } from "../../components/ui";
-import { IChat, IPlus } from "../../components/Icons";
+import { Avatar, BigPhoto, Sheet, Top, usePager, copyText, frError, shareText, useToast } from "../../components/ui";
+import { IChat, IPlus, ISearch } from "../../components/Icons";
+
+type Charge = "all" | "free" | "over" | "none" | "alert";
+const CHARGES: [Charge, string][] = [["all", "Tous"], ["free", "Disponibles"], ["over", "Surchargés"], ["none", "Sans âme"], ["alert", "Avec alertes"]];
 
 export default function Team() {
   const { profile, families, familyName, settings, campusId, campus, isFirst } = useSession();
-  const { workers, active, souls, attendance } = useScope();
+  const { workers, active, souls, attendance, streak } = useScope();
   const [params, setParams] = useSearchParams();
   const toast = useToast();
   const me = profile!;
@@ -32,9 +35,17 @@ export default function Team() {
   const closeInvite = () => { setShowInvite(false); setParams({}, { replace: true }); };
   const [edit, setEdit] = useState<UserProfile | null>(null);
   const [famFilter, setFamFilter] = useState("");
+  const [q, setQ] = useState("");
+  const [charge, setCharge] = useState<Charge>("all");
 
   const list = workers.filter(w => w.id !== me.id || isAdmin).filter(w => !famFilter || w.familyId === famFilter);
   const load = (id: string) => active.filter(s => s.makerId === id).length;
+  const follows = (w: UserProfile) => w.role === "maker" || w.role === "assistant";
+  const alerts = (id: string) => active.filter(s => s.makerId === id && streak(s.id) >= settings.absenceThreshold).length;
+  const fits = (w: UserProfile, c: Charge) => c === "all" || (w.active && follows(w) && (
+    c === "free" ? load(w.id) < settings.maxSouls : c === "over" ? load(w.id) > settings.maxSouls : c === "none" ? load(w.id) === 0 : alerts(w.id) > 0));
+  const visible = list.filter(w => fits(w, charge) && (w.name + " " + (w.phone ?? "") + " " + w.email).toLowerCase().includes(q.trim().toLowerCase()));
+  const { shown, pager } = usePager(visible, [famFilter, charge, q].join("|"), 20);
   const rate = (id: string) => {
     let n = 0, p = 0;
     for (const s of active.filter(x => x.makerId === id)) for (const a of attendance.get(s.id)?.values() ?? []) { n++; if (a.present) p++; }
@@ -82,7 +93,9 @@ export default function Team() {
       </>}
 
       <div className="eyebrow">{isAdmin ? "Comptes" : "Ouvriers de la famille"}</div>
-      <div className="list">{list.map(w => {
+      {list.length > 8 && <label className="search"><ISearch /><input placeholder="Chercher un nom, un téléphone, un e-mail" value={q} onChange={e => setQ(e.target.value)} aria-label="Chercher un ouvrier" /></label>}
+      <div className="filters">{CHARGES.map(([k, l]) => <button key={k} aria-pressed={charge === k} onClick={() => setCharge(k)}>{l}{k !== "all" ? ` (${list.filter(w => fits(w, k)).length})` : ""}</button>)}</div>
+      <div className="list">{shown.map(w => {
         const r = rate(w.id);
         return (
           <button key={w.id} className="row" onClick={() => (isAdmin || (isShepherd && w.id !== me.id)) && setEdit(w)} style={{ cursor: isAdmin || isShepherd ? "pointer" : "default" }}>
@@ -91,9 +104,11 @@ export default function Team() {
               <div className="name">{w.name}{w.id === me.id ? " (moi)" : ""}</div>
               <div className="meta">{ROLE_LABEL[w.role]}{isAdmin && w.familyId ? ` · ${familyName(w.familyId)}` : ""}{w.gender ? ` · ${w.gender === "F" ? "Femme" : "Homme"}` : ""}{w.age != null ? ` · ${w.age} ans` : ""}{w.role === "maker" || w.role === "assistant" ? ` · ${load(w.id)} âmes${r !== null ? ` · présence ${r} %` : ""}` : ""}</div>
             </span>
+            {w.active && follows(w) && load(w.id) > settings.maxSouls && <span className="chip warn">Surchargé</span>}
             {!w.active && <span className="chip bad">Désactivé</span>}
           </button>);
-      })}{list.length === 0 && <div className="empty">Personne pour l'instant. Invite un ouvrier.</div>}</div>
+      })}{visible.length === 0 && <div className="empty">{list.length ? "Aucun ouvrier ne correspond." : "Personne pour l'instant. Invite un ouvrier."}</div>}</div>
+      {pager}
 
       {showInvite && <InviteSheet fromSoul={fromSoul} initialRole={params.get("role") === "pastor" && me.role === "master" ? "pastor" : params.get("role") === "master" && isFirst ? "master" : undefined} onClose={closeInvite} onCreated={inv => { closeInvite(); setCreated(inv); }} />}
       {created && (

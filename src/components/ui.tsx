@@ -30,6 +30,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 export const useToast = () => useContext(ToastCtx);
 
+/** Longues listes : une page à la fois. La page revient au début quand `resetKey` change (recherche, filtre, tri). */
+export function usePager<T>(list: T[], resetKey: string, size = 25) {
+  const [state, setState] = useState({ key: resetKey, page: 0 });
+  const pages = Math.max(1, Math.ceil(list.length / size));
+  const page = Math.min(state.key === resetKey ? state.page : 0, pages - 1);
+  const go = (p: number) => { setState({ key: resetKey, page: p }); window.scrollTo({ top: 0 }); };
+  const pager = pages > 1 ? (
+    <nav className="btnrow" aria-label="Pages" style={{ alignItems: "center" }}>
+      <button className="btn ghost sm" disabled={page === 0} onClick={() => go(page - 1)}>Précédent</button>
+      <span className="small" style={{ textAlign: "center", margin: 0 }}>{page * size + 1} à {Math.min(list.length, (page + 1) * size)} sur {list.length}</span>
+      <button className="btn ghost sm" disabled={page === pages - 1} onClick={() => go(page + 1)}>Suivant</button>
+    </nav>) : null;
+  return { shown: list.slice(page * size, (page + 1) * size), pager };
+}
+
 /** Mini-courbe (sparkline) : des valeurs de 0 à 1, dessinées en dégradé, sans axe. */
 export function Sparkline({ values, labels }: { values: number[]; labels?: string[] }) {
   const w = 240, h = 48, pad = 4;

@@ -6,15 +6,16 @@ import { useDocument, useQuery } from "../../lib/hooks";
 import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import type { Note, Soul } from "../../lib/types";
-import { addNote, cancelStep, deleteSoulLogged, establishSoul, exitSoul, logContact, markImpactNotified, reinstateSoul, reportDifficulty, resolveDifficulty, setFormation, setNoContact, transferSoul, transferSoulCampus, updateSoul, validateStep } from "../../lib/api";
+import { addNote, cancelStep, deleteSoulLogged, establishSoul, exitSoul, logContact, setFollow, markImpactNotified, reinstateSoul, reportDifficulty, resolveDifficulty, setFormation, setNoContact, transferSoul, transferSoulCampus, updateSoul, validateStep } from "../../lib/api";
 import { fill, waLink } from "../../lib/invite";
 import { DEFAULT_SETTINGS, isGlobal, type Family } from "../../lib/types";
 import { getDocs, where } from "firebase/firestore";
 import { isCampusAdmin, isLeader } from "../../lib/types";
 import AssignSheet from "../../components/AssignSheet";
+import ReinstateSheet from "../../components/ReinstateSheet";
 import { SoulGroup } from "../../components/FamilyGroup";
 import { fullDate, lastSundays, shortDate, today } from "../../lib/dates";
-import { LIFE_LABEL, STATUS_LABEL, ageBand, dayMonth, daysUntilBirthday, formatPhone, stepCount, telHref, waHref } from "../../lib/souls";
+import { FOLLOW_LABEL, FOLLOW_ORDER, LIFE_LABEL, STATUS_LABEL, bestPresenceRun, followOf, isRegularity, stepChoices, stepText, ageBand, dayMonth, daysUntilBirthday, formatPhone, stepCount, telHref, waHref } from "../../lib/souls";
 import type { LifeEventKind } from "../../lib/types";
 import { downloadCsv, stamp } from "../../lib/export";
 import { Avatar, Loading, Sheet, Top, frError, useToast } from "../../components/ui";
@@ -26,14 +27,14 @@ import { IMPACT_LABEL } from "../../lib/types";
 type Modal = null | { kind: "step"; stepId: string } | { kind: "cancel"; stepId: string } | { kind: "note" } | { kind: "edit" }
   | { kind: "more" } | { kind: "assign" } | { kind: "transfer" } | { kind: "exit" } | { kind: "delete" } | { kind: "difficulty" } | { kind: "formation"; name: string }
   | { kind: "contact"; answered: boolean } | { kind: "nocontact" } | { kind: "campus" }
-  | { kind: "prayer" } | { kind: "prayerDone"; idx: number } | { kind: "life" };
+  | { kind: "reinstate" } | { kind: "prayer" } | { kind: "prayerDone"; idx: number } | { kind: "life" };
 
 export default function SoulDetail() {
   const { id = "" } = useParams();
   const nav = useNavigate();
   const toast = useToast();
   const { profile, settings, families, familyName } = useSession();
-  const { attendance, pending: pendingMap, streak, workerName, workers } = useScope();
+  const { attendance, pending: pendingMap, streak, workerName, workers, impact } = useScope();
   const soulQ = useDocument<Soul>(doc(db, "souls", id), [id]);
   const notesQ = useQuery<Note>(query(collection(db, "souls", id, "notes"), orderBy("createdAt", "desc")), [id]);
   const [modal, setModal] = useState<Modal>(null);
@@ -41,6 +42,7 @@ export default function SoulDetail() {
   const [text, setText] = useState("");
   const [date, setDate] = useState(today());
   const [detail, setDetail] = useState("");
+  const [freeDetail, setFreeDetail] = useState(false);
   const [come, setCome] = useState<boolean | null>(null);
   const [lifeKind, setLifeKind] = useState<LifeEventKind>("naissance");
 
@@ -55,6 +57,9 @@ export default function SoulDetail() {
   const nextIdx = settings.steps.findIndex(st => !s.steps?.[st.id]);
   const att = attendance.get(s.id);
   const abs = streak(s.id);
+  // Étape Régularité : où en est l'âme par rapport à l'objectif. La validation reste un choix du faiseur.
+  const bestRun = bestPresenceRun(att, lastSundays(1)[0]);
+  const runText = bestRun >= settings.regularityGoal ? " · objectif atteint, à valider" : ` · ${bestRun} sur ${settings.regularityGoal}`;
   const bday = daysUntilBirthday(s.birthday);
   const prayers = s.prayers ?? [];
   const lifeEvents = s.lifeEvents ?? [];
@@ -66,7 +71,7 @@ export default function SoulDetail() {
     : k === "maladie" ? `${fn}, je prends de tes nouvelles. J'espère que tu vas mieux, on prie pour toi et on est là si tu as besoin. 🙏`
     : `${fn}, je pense à toi aujourd'hui. Que Dieu te garde. 🙏`;
   const lifeLabel = (k: LifeEventKind) => k === "deuil" || k === "maladie" ? "Prendre des nouvelles" : "Féliciter";
-  const close = () => { setModal(null); setText(""); setDetail(""); setDate(today()); setCome(null); setLifeKind("naissance"); };
+  const close = () => { setModal(null); setText(""); setDetail(""); setFreeDetail(false); setDate(today()); setCome(null); setLifeKind("naissance"); };
 
   async function run(fn: () => Promise<unknown>, ok: string, action?: { label: string; fn: () => void }) {
     setBusy(true);
@@ -107,8 +112,11 @@ export default function SoulDetail() {
     downloadCsv(`disciply-${soul.name.replace(/\s+/g, "-").toLowerCase()}-${stamp()}`, rows);
   }
 
+  /** « Annuler » dans le message qui confirme l'action. */
+  const undo = (fn: () => Promise<unknown>, ok: string) => ({ label: "Annuler", fn: () => { fn().then(() => toast(ok)).catch(e => toast(frError(e))); } });
   const [diffKind, setDiffKind] = [detail, setDetail];
   const step = modal && (modal.kind === "step" || modal.kind === "cancel") ? settings.steps.find(x => x.id === modal.stepId)! : null;
+  const choices = step ? stepChoices(step, settings, impact.map(f => f.name)) : [];
 
   return (
     <div className="page">
@@ -139,6 +147,12 @@ export default function SoulDetail() {
         <span className="small">Le {dayMonth(s.birthday)} · un petit message fait toujours plaisir.</span>
         {s.phone && <a className="btn grad" style={{ alignSelf: "flex-start" }} href={waLink(s.phone, wishText)} target="_blank" rel="noreferrer"><IChat />Souhaiter sur WhatsApp</a>}
       </div>}
+
+      {s.state === "active" && <>
+        <div className="eyebrow">Où en est le suivi</div>
+        <div className="toggle" style={{ gridAutoFlow: "row", gridTemplateColumns: "repeat(2, 1fr)" }}>{FOLLOW_ORDER.map(st => (
+          <button key={st} type="button" disabled={busy} aria-pressed={followOf(s) === st} onClick={() => followOf(s) !== st && run(() => setFollow(uid, s.id, st, FOLLOW_LABEL[st]), `Suivi : ${FOLLOW_LABEL[st]}`)}>{FOLLOW_LABEL[st]}</button>))}</div>
+      </>}
 
       {!s.noContact && s.state === "active" && <>
         <div className="eyebrow">Suivi des appels et messages</div>
@@ -173,9 +187,9 @@ export default function SoulDetail() {
           const isNext = !rec && i === nextIdx;
           return (
             <button key={st.id} className={"step " + (rec ? "done" : isNext ? "next" : "")}
-              onClick={() => setModal(rec ? { kind: "cancel", stepId: st.id } : { kind: "step", stepId: st.id })}>
+              onClick={() => { setModal(rec ? { kind: "cancel", stepId: st.id } : { kind: "step", stepId: st.id }); if (!rec && st.id === "famille-impact") setDetail(impact.find(f => f.id === s.impactFamilyId)?.name ?? ""); }}>
               <span className="n">{i + 1}</span>
-              <span><div className="t">{st.label}</div><div className="d">{rec ? `Validée le ${shortDate(rec.date)}${rec.detail ? " · " + rec.detail : ""}` : st.description}</div></span>
+              <span><div className="t">{st.label}</div><div className="d">{rec ? `Validée le ${shortDate(rec.date)}${rec.detail ? " · " + rec.detail : ""}` : `${stepText(st, settings)}${isRegularity(st) ? runText : ""}`}</div></span>
               {isNext && <span className="cta">Valider</span>}
             </button>);
         })}
@@ -270,16 +284,19 @@ export default function SoulDetail() {
       {/* ---------- Feuilles ---------- */}
       {modal?.kind === "step" && step && (
         <Sheet title={`Valider « ${step.label} »`} onClose={close}>
-          <p className="small" style={{ marginTop: 0 }}>{step.description}</p>
+          <p className="small" style={{ marginTop: 0 }}>{stepText(step, settings)}</p>
           <div className="field"><label htmlFor="sd">Date</label><input id="sd" type="date" value={date} max={today()} onChange={e => setDate(e.target.value)} /></div>
-          {step.detailLabel && <div className="field"><label htmlFor="sx">{step.detailLabel}</label><input id="sx" value={detail} onChange={e => setDetail(e.target.value)} /></div>}
-          <button className="btn primary block" disabled={busy || !date} onClick={() => run(() => validateStep(uid, s.id, step.id, step.label, date, detail.trim() || undefined), `Étape « ${step.label} » validée`)}>Valider l'étape</button>
+          {step.detailLabel && <div className="field"><label htmlFor="sx">{step.detailLabel}</label>
+            {choices.length > 0 && <select id="sx" value={freeDetail ? "_other" : detail} onChange={e => { setFreeDetail(e.target.value === "_other"); setDetail(e.target.value === "_other" ? "" : e.target.value); }}>
+              <option value="">Choisir…</option>{choices.map(c => <option key={c}>{c}</option>)}<option value="_other">Autre…</option></select>}
+            {(choices.length === 0 || freeDetail) && <input id={choices.length ? "sx-other" : "sx"} aria-label={step.detailLabel} value={detail} onChange={e => setDetail(e.target.value)} />}</div>}
+          <button className="btn primary block" disabled={busy || !date} onClick={() => run(() => validateStep(uid, s.id, step.id, step.label, date, detail.trim() || undefined), `Étape « ${step.label} » validée`, undo(() => cancelStep(uid, s.id, step.id, step.label), "Validation annulée"))}>Valider l'étape</button>
         </Sheet>)}
       {modal?.kind === "cancel" && step && (
         <Sheet title={step.label} onClose={close}>
           <p>Validée le {fullDate(s.steps[step.id].date)}{s.steps[step.id].detail ? ` · ${s.steps[step.id].detail}` : ""}.</p>
           <div className="btnrow"><button className="btn ghost" onClick={close}>Fermer</button>
-            <button className="btn danger" disabled={busy} onClick={() => run(() => cancelStep(uid, s.id, step.id, step.label), "Validation annulée")}>Annuler la validation</button></div>
+            <button className="btn danger" disabled={busy} onClick={() => { const old = s.steps[step.id]; run(() => cancelStep(uid, s.id, step.id, step.label), "Validation annulée", undo(() => validateStep(uid, s.id, step.id, step.label, old.date, old.detail), "Étape de nouveau validée")); }}>Annuler la validation</button></div>
         </Sheet>)}
       {modal?.kind === "note" && (
         <Sheet title={`Note sur ${s.name.split(" ")[0]}`} onClose={close}>
@@ -300,12 +317,13 @@ export default function SoulDetail() {
             {!s.noContact && <button onClick={() => setModal({ kind: "nocontact" })}>Ne souhaite plus être contactée</button>}
             {s.state === "active" && <button disabled={busy} onClick={() => run(() => establishSoul(uid, s.id), "Bravo ! Disciple affermi")}>Marquer comme disciple affermi{k < total && <span className="small">{k}/{total} étapes</span>}</button>}
             {s.state === "active" && <button onClick={() => setModal({ kind: "exit" })}>Sortir du suivi (archiver)</button>}
-            {s.state !== "active" && manager && <button disabled={busy} onClick={() => run(() => reinstateSoul(uid, s.id), "Âme réintégrée : elle est dans À attribuer")}>Réintégrer dans le suivi</button>}
+            {s.state !== "active" && manager && <button onClick={() => setModal({ kind: "reinstate" })}>Réintégrer dans le suivi</button>}
             <button onClick={() => { exportPerson(s); close(); }}>Exporter ses données (Excel)</button>
             {isCampusAdmin(me.role) && <button style={{ color: "var(--bad)" }} onClick={() => setModal({ kind: "delete" })}>Supprimer définitivement</button>}
           </div>
           <p className="small" style={{ marginTop: 12 }}>Tout est daté et signé dans l'historique. {isCampusAdmin(me.role) ? "L'export rassemble la fiche, les présences et les notes (utile si la personne demande ses données). Une suppression laisse une trace dans le journal du campus." : "Une âme n'est jamais supprimée : elle est archivée et peut être réintégrée."}</p>
         </Sheet>)}
+      {modal?.kind === "reinstate" && <ReinstateSheet soul={s} onClose={close} onFamilyChange={() => { if (!isCampusAdmin(me.role)) nav("/archives", { replace: true }); }} />}
       {modal?.kind === "assign" && <AssignSheet soul={s} onClose={close} />}
       {modal?.kind === "difficulty" && (
         <Sheet title="Signaler une difficulté" onClose={close}>
@@ -330,7 +348,7 @@ export default function SoulDetail() {
         </Sheet>)}
       {modal?.kind === "exit" && (
         <Sheet title="Pourquoi sortir du suivi ?" onClose={close}>
-          <div className="opts">{settings.exitReasons.map(r => <button key={r} disabled={busy} onClick={() => run(() => exitSoul(uid, s.id, r), "Âme archivée", { label: "Annuler", fn: () => { reinstateSoul(uid, s.id).then(() => toast("Âme réintégrée")).catch(e => toast(frError(e))); } })}>{r}</button>)}</div>
+          <div className="opts">{settings.exitReasons.map(r => <button key={r} disabled={busy} onClick={() => run(() => exitSoul(uid, s.id, r), "Âme archivée", { label: "Annuler", fn: () => { reinstateSoul(uid, s.id, s.makerId).then(() => toast("Âme réintégrée")).catch(e => toast(frError(e))); } })}>{r}</button>)}</div>
         </Sheet>)}
       {modal?.kind === "delete" && (
         <Sheet title="Supprimer définitivement ?" onClose={close}>

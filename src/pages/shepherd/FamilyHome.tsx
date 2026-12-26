@@ -18,6 +18,8 @@ export default function FamilyHome() {
   const unassigned = active.filter(s => !s.makerId);
   const alerts = active.filter(s => streak(s.id) >= settings.absenceThreshold);
   const makers = workers.filter(w => w.role === "maker" && w.active);
+  const loadOf = (id: string) => active.filter(s => s.makerId === id).length;
+  const overloaded = workers.filter(w => (w.role === "maker" || w.role === "assistant") && w.active && loadOf(w.id) > settings.maxSouls);
   const notPointed = makers.filter(m => active.some(s => s.makerId === m.id && !attendance.get(s.id)?.get(sunday)));
 
   // Tendance de présence de la famille sur les 8 derniers dimanches (présents / pointés).
@@ -57,6 +59,7 @@ export default function FamilyHome() {
 
       <div className="eyebrow">Faiseurs et âmes suivies <Link to="/equipe">Inviter</Link></div>
       {notPointed.length > 0 && <p className="small" style={{ margin: "0 2px 8px" }}>Pointage pas terminé : {notPointed.map(m => m.name).join(", ")}</p>}
+      {overloaded.length > 0 && <p className="small" style={{ margin: "0 2px 8px" }}>Plus de {settings.maxSouls} âmes à suivre : {overloaded.map(w => `${w.name} (${loadOf(w.id)})`).join(", ")}. Pense à en confier à un autre faiseur.</p>}
       {myFamily ? <FamilyMakers familyId={myFamily.id} /> : <div className="empty">Aucune famille.</div>}
       {makers.length === 0 && <p className="small">Invite les faiseurs de ta famille depuis Équipe.</p>}
       {myFamily && <FamilyGroupRow family={myFamily} />}

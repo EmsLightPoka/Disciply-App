@@ -3,7 +3,7 @@ import {
 } from "firebase/firestore";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { auth, db } from "./firebase";
-import type { FamilyReport, Invitation, MakerReport, Role, ServiceSlot, Settings, Soul, UserProfile } from "./types";
+import type { FollowStatus, FamilyReport, Invitation, MakerReport, Role, ServiceSlot, Settings, Soul, UserProfile } from "./types";
 import { DEFAULT_SETTINGS } from "./types";
 import { addDays, fromIso, today } from "./dates";
 
@@ -120,6 +120,9 @@ export const validateStep = (uid: string, soulId: string, stepId: string, label:
 export const cancelStep = (uid: string, soulId: string, stepId: string, label: string) =>
   updateDoc(doc(db, "souls", soulId), { [`steps.${stepId}`]: deleteField(), history: hist(uid, `Étape annulée : ${label}`), ...stamp(uid) });
 
+export const setFollow = (uid: string, soulId: string, status: FollowStatus, label: string) =>
+  updateDoc(doc(db, "souls", soulId), { follow: { status, at: new Date().toISOString(), by: uid }, history: hist(uid, `Suivi : ${label}`), ...stamp(uid) });
+
 export const setFormation = (uid: string, soulId: string, name: string, status: "started" | "done" | null) =>
   updateDoc(doc(db, "souls", soulId), {
     [`formations.${name}`]: status ? { status, date: today() } : deleteField(),
@@ -167,8 +170,20 @@ export const exitSoul = (uid: string, soulId: string, reason: string) =>
   updateDoc(doc(db, "souls", soulId), { state: "exited", exitReason: reason, exitDate: today(), history: hist(uid, `Sortie du suivi : ${reason}`), ...stamp(uid) });
 export const establishSoul = (uid: string, soulId: string) =>
   updateDoc(doc(db, "souls", soulId), { state: "established", exitDate: today(), history: hist(uid, "Disciple affermi"), ...stamp(uid) });
-export const reinstateSoul = (uid: string, soulId: string) =>
-  updateDoc(doc(db, "souls", soulId), { state: "active", makerId: null, becameMaker: deleteField(), exitReason: deleteField(), exitDate: deleteField(), history: hist(uid, "Réintégrée dans le suivi"), ...stamp(uid) });
+/** Retour dans le suivi. `makerId` : le même faiseur qu'avant, ou null pour passer par « À attribuer ». */
+export const reinstateSoul = (uid: string, soulId: string, makerId: string | null) =>
+  updateDoc(doc(db, "souls", soulId), { state: "active", makerId, becameMaker: deleteField(), exitReason: deleteField(), exitDate: deleteField(), history: hist(uid, "Réintégrée dans le suivi"), ...stamp(uid) });
+export type ReinstateTo = { kind: "same"; maker: UserProfile } | { kind: "other"; maker: UserProfile } | { kind: "pool" } | { kind: "family"; id: string; name: string };
+/** Réintégration : même faiseur, autre faiseur, « À attribuer », ou autre famille. Le faiseur qui la reçoit est prévenu. */
+export async function reinstateTo(me: UserProfile, soul: Soul, to: ReinstateTo) {
+  await reinstateSoul(me.id, soul.id, to.kind === "same" ? to.maker.id : null);
+  if (to.kind === "other") await assignSoul(me, { ...soul, makerId: null }, to.maker);
+  if (to.kind === "family") await transferSoul(me.id, soul.id, to.id, to.name);
+  if (to.kind === "same" && to.maker.id !== me.id) await addDoc(collection(db, "notifications"), {
+    campusId: soul.campusId, userId: to.maker.id, read: false, by: me.id, createdAt: serverTimestamp(),
+    kind: "assigned", title: `${soul.name} revient dans le suivi`, body: "Tu la suivais déjà : reprends contact avec elle.", link: `/ames/${soul.id}`
+  });
+}
 
 /** Suivi d'un appel ou d'un message : l'âme a répondu ou pas encore, avec un petit texte (repris dans le rapport du faiseur). */
 export async function logContact(me: UserProfile, soulId: string, answered: boolean, text: string, willCome?: boolean | null) {
@@ -209,12 +224,20 @@ export async function deleteSoulLogged(me: UserProfile, soul: Soul) {
   await addDoc(collection(db, "audit"), { campusId: soul.campusId, kind: "soul-deleted", soulId: soul.id, soulName: soul.name, by: me.id, byName: me.name, at: serverTimestamp() });
   await deleteDoc(doc(db, "souls", soul.id));
 }
-/** Une âme devenue faiseur de disciples. */
 /** Passation : réattribue en bloc les âmes d'un faiseur qui s'en va (vers un autre faiseur, ou dans « À attribuer » si null). */
 export async function reassignSouls(me: UserProfile, souls: Soul[], toMakerId: string | null, toName: string) {
   const text = toMakerId ? `Réattribuée à ${toName} (passation)` : "Remise dans « À attribuer » (passation)";
-  await Promise.all(souls.map(s => updateDoc(doc(db, "souls", s.id), { makerId: toMakerId, history: hist(me.id, text), ...stamp(me.id) })));
+  await Promise.all(souls.map(async s => {
+    // Les présences suivent l'âme : sans cela, le nouveau faiseur ne verrait ni l'historique ni les alertes.
+    const att = await getDocs(query(collection(db, "attendances"),
+      where("campusId", "==", s.campusId), where("familyId", "==", s.familyId), where("soulId", "==", s.id)));
+    const b = writeBatch(db);
+    b.update(doc(db, "souls", s.id), { makerId: toMakerId, history: hist(me.id, text), ...stamp(me.id) });
+    att.docs.forEach(d => b.update(d.ref, { makerId: toMakerId }));
+    await b.commit();
+  }));
 }
+/** Une âme devenue faiseur de disciples. */
 export const soulBecameMaker = (uid: string, soulId: string) =>
   updateDoc(doc(db, "souls", soulId), { state: "established", becameMaker: true, exitDate: today(), history: hist(uid, "Devenue faiseur de disciples"), ...stamp(uid) });
 
@@ -229,6 +252,9 @@ export function markAttendance(uid: string, soul: Soul, date: string, present: b
     reason: present || pending ? null : reason ?? null, by: uid, at: serverTimestamp()
   });
 }
+
+/** Annule un pointage qui vient d'être fait : l'âme redevient « non pointée ». */
+export const clearAttendance = (soulId: string, date: string) => deleteDoc(doc(db, "attendances", `${date}_${soulId}`));
 
 // ---------- Notifications ----------
 export const markRead = (id: string) => updateDoc(doc(db, "notifications", id), { read: true });

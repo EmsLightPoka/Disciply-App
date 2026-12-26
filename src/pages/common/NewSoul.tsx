@@ -75,7 +75,7 @@ export default function NewSoul() {
         <div className="field"><label htmlFor="fam">Famille de disciples</label>
           <select id="fam" value={familyId} onChange={e => setFam(e.target.value)}>
             {families.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>)}
-      <SoulForm key={formKey} short hideService={!admin} submitLabel="Enregistrer et saisir la suivante" busy={busy} onSubmit={d => save(d)} />
+      <SoulForm key={formKey} hideService={!admin} submitLabel="Enregistrer et saisir la suivante" busy={busy} onSubmit={d => save(d)} />
       {dup && (
         <div className="error" style={{ marginTop: 12 }}>
           Ce numéro est déjà enregistré pour <b>{dup.name}</b>. Est-ce la même personne ?
