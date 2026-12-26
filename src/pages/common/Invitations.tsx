@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import { markInvited } from "../../lib/api";
-import { inviteImage, inviteText, shareImage, smsLink, sundayLabel, waLink } from "../../lib/invite";
+import { inviteImage, invitePdf, inviteText, sharePdf, shareImage, smsLink, sundayLabel, waLink } from "../../lib/invite";
 import { today } from "../../lib/dates";
 import { Avatar, Loading, Top, frError, useToast } from "../../components/ui";
-import { IChat, IShare } from "../../components/Icons";
+import { IChat, IShare, IDownload } from "../../components/Icons";
 
 /** Invitations au culte : chaque samedi matin, le faiseur invite ses âmes par WhatsApp ou SMS, avec le billet en image. */
 export default function Invitations() {
@@ -30,6 +30,13 @@ export default function Invitations() {
     if (id && r !== "cancelled") sent(id);
   }
 
+  async function pdf(name?: string, id?: string) {
+    const b = await invitePdf(settings, name?.split(" ")[0]);
+    const r = await sharePdf(b, name ? inviteText(settings, name, me.name) : "");
+    if (r === "downloaded") toast("PDF téléchargé : envoie-le sur WhatsApp.");
+    if (id && r !== "cancelled") sent(id);
+  }
+
   return (
     <div className="page">
       <Top title="Invitations au culte" sub={`Culte de ${sundayLabel()} · ${done} sur ${toInvite.length} invitées cette semaine`} />
@@ -37,7 +44,10 @@ export default function Invitations() {
         {preview ? <img src={preview} alt="Billet d'invitation" style={{ width: 120, borderRadius: 12 }} /> : <div style={{ width: 120, height: 150 }} />}
         <div>
           <p style={{ margin: "0 0 8px" }}>Envoie l'invitation <b>le samedi matin</b>, pour que chacun puisse s'organiser.</p>
-          <button className="btn ghost sm" onClick={() => image()}><IShare />Partager le billet</button>
+          <div className="btnrow" style={{ margin: 0 }}>
+            <button className="btn ghost sm" onClick={() => image()}><IShare />Partager le billet</button>
+            <button className="btn ghost sm" onClick={() => pdf()}><IDownload />PDF</button>
+          </div>
         </div>
       </div>
       <div className="eyebrow">Mes âmes</div>
@@ -49,6 +59,7 @@ export default function Invitations() {
             <a className="btn ghost sm" href={waLink(s.phone, inviteText(settings, s.name, me.name))} target="_blank" rel="noreferrer" onClick={() => sent(s.id)}><IChat />WhatsApp</a>
             <a className="btn ghost sm" href={smsLink(s.phone, inviteText(settings, s.name, me.name))} onClick={() => sent(s.id)}>SMS</a>
             <button className="btn primary sm" onClick={() => image(s.name, s.id)}><IShare />Billet</button>
+            <button className="btn ghost sm" onClick={() => pdf(s.name, s.id)}><IDownload />PDF</button>
           </div>
         </div>))}
         {toInvite.length === 0 && <div className="empty">Aucune âme avec un numéro de téléphone.</div>}</div>
