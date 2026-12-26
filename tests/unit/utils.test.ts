@@ -1,7 +1,25 @@
 import { clampCrop, cropRect } from "../../src/lib/photo";
 import { describe, it, expect } from "vitest";
-import { groupLink, nationalPhone, samePhone, phoneError, formatPhone } from "../../src/lib/souls";
+import { groupLink, nationalPhone, samePhone, phoneError, formatPhone, daysUntilBirthday } from "../../src/lib/souls";
 import { parseCsv, pick } from "../../src/lib/export";
+
+describe("anniversaire", () => {
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  it("0 le jour même, 1 pour demain", () => {
+    const today = new Date();
+    const tomorrow = new Date(); tomorrow.setDate(today.getDate() + 1);
+    // année de naissance différente : seul le jour/mois compte
+    const b1 = new Date(1990, today.getMonth(), today.getDate());
+    const b2 = new Date(1990, tomorrow.getMonth(), tomorrow.getDate());
+    expect(daysUntilBirthday(iso(b1))).toBe(0);
+    expect(daysUntilBirthday(iso(b2))).toBe(1);
+  });
+  it("null quand la date manque ou est invalide", () => {
+    expect(daysUntilBirthday(null)).toBeNull();
+    expect(daysUntilBirthday("")).toBeNull();
+    expect(daysUntilBirthday("pas une date")).toBeNull();
+  });
+});
 
 describe("téléphone camerounais", () => {
   it("normalise en numéro national à 9 chiffres", () => {

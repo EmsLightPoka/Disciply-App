@@ -4,14 +4,14 @@ import type { Soul } from "../../lib/types";
 import { today } from "../../lib/dates";
 import { ageBand, phoneError } from "../../lib/souls";
 
-export type SoulFields = Pick<Soul, "name" | "phone" | "gender" | "neighborhood" | "status" | "service" | "arrivalDate" | "inviter" | "young" | "age">;
+export type SoulFields = Pick<Soul, "name" | "phone" | "gender" | "neighborhood" | "status" | "service" | "arrivalDate" | "inviter" | "young" | "age" | "birthday">;
 
 export default function SoulForm({ initial, onSubmit, submitLabel, busy, short, hideService }: {
   initial?: Partial<SoulFields>; onSubmit: (d: SoulFields) => void; submitLabel: string; busy?: boolean; short?: boolean; hideService?: boolean;
 }) {
   const { settings } = useSession();
   const [d, setD] = useState<SoulFields>({
-    name: "", phone: "", gender: "F", neighborhood: "", status: "NC", service: settings.services[0] ?? "", arrivalDate: today(), inviter: "", young: false, age: null, ...initial
+    name: "", phone: "", gender: "F", neighborhood: "", status: "NC", service: settings.services[0] ?? "", arrivalDate: today(), inviter: "", young: false, age: null, birthday: null, ...initial
   });
   const set = <K extends keyof SoulFields>(k: K, v: SoulFields[K]) => setD(x => ({ ...x, [k]: v }));
   const phoneErr = phoneError(d.phone);
@@ -39,6 +39,7 @@ export default function SoulForm({ initial, onSubmit, submitLabel, busy, short, 
       <div className="field"><label htmlFor="f-age">Âge</label><input id="f-age" type="number" inputMode="numeric" min={5} max={110} value={d.age ?? ""} onChange={e => set("age", e.target.value === "" ? null : Number(e.target.value))} placeholder="Ex. 23" />
         <span className="hint">{d.age != null ? `${ageBand(d.age)}${d.age < 25 ? " · peut aller en famille d'impact jeunes" : ""}. ` : ""}Sert à choisir un faiseur de la même tranche d'âge.</span></div>
       <div className="field"><label htmlFor="f-quartier">Quartier</label><input id="f-quartier" value={d.neighborhood} onChange={e => set("neighborhood", e.target.value)} /><span className="hint">Sert à proposer la famille d'impact la plus proche.</span></div>
+      <div className="field"><label htmlFor="f-bday">Date de naissance <span className="hint" style={{ display: "inline" }}>(facultatif)</span></label><input id="f-bday" type="date" max={today()} value={d.birthday ?? ""} onChange={e => set("birthday", e.target.value || null)} /><span className="hint">Pour penser à souhaiter son anniversaire.</span></div>
       {!short && <>
         <div className="field"><label htmlFor="f-inviter">Invitée par</label><input id="f-inviter" value={d.inviter ?? ""} onChange={e => set("inviter", e.target.value)} placeholder="Nom de la personne qui l'a invitée" /></div>
       </>}
