@@ -3,9 +3,10 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
-import { STATUS_LABEL, stepCount } from "../../lib/souls";
+import { STATUS_LABEL, ageBand, formatPhone, stepCount } from "../../lib/souls";
 import { Avatar, Dots, Loading, Top } from "../../components/ui";
-import { IPlus, ISearch } from "../../components/Icons";
+import { IDownload, IPlus, ISearch } from "../../components/Icons";
+import { downloadCsv, stamp } from "../../lib/export";
 
 type F = "all" | "torecall" | "alert" | "nomaker" | "nc" | "na" | "done";
 
@@ -18,7 +19,7 @@ function toRecall(lastContact: { at: string } | null | undefined, inAlert: boole
 
 export default function SoulsList() {
   const { profile, settings, families, familyName } = useSession();
-  const { active, streak, workerName, workers, loading } = useScope();
+  const { active, streak, workerName, workers, impact, loading } = useScope();
   const [q, setQ] = useState("");
   const [f, setF] = useState<F>("all");
   const [params] = useSearchParams();
@@ -40,6 +41,19 @@ export default function SoulsList() {
   const FL: [F, string][] = [["all", "Toutes"], ["torecall", "À rappeler"], ["alert", "En alerte"], ...(role !== "maker" ? [["nomaker", "Sans faiseur"]] as [F, string][] : []), ["nc", "Nouveaux convertis"], ["na", "Nouveaux arrivants"], ["done", "Toutes les étapes"]];
   const makers = workers.filter(w => w.role === "maker" && (!fam || w.familyId === fam));
 
+  const exportCsv = () => {
+    const impName = (id?: string | null) => impact.find(f => f.id === id)?.name ?? "";
+    const header = ["Nom", "Téléphone", "Sexe", "Âge", "Tranche d'âge", "Quartier", "Statut", "Famille", "Faiseur", "Étapes validées", "Étapes (détail)", "Famille d'impact", "Date d'arrivée", "Dernière invitation", "Ne plus contacter"];
+    const rows = list.map(s => [
+      s.name, formatPhone(s.phone), s.gender === "F" ? "Femme" : "Homme", s.age ?? "", ageBand(s.age) ?? "", s.neighborhood,
+      STATUS_LABEL[s.status], familyName(s.familyId), workerName(s.makerId),
+      `${stepCount(s, settings)}/${settings.steps.length}`,
+      settings.steps.filter(st => s.steps?.[st.id]).map(st => st.label).join(", "),
+      impName(s.impactFamilyId), s.arrivalDate, s.lastInvite ?? "", s.noContact ? "oui" : "non"
+    ]);
+    downloadCsv(`disciply-ames-${stamp()}`, [header, ...rows]);
+  };
+
   return (
     <div className="page">
       <Top title={role === "maker" ? "Mes âmes" : role === "shepherd" ? "Âmes de la famille" : "Toutes les âmes"} sub={`${active.length} en suivi`} />
@@ -51,7 +65,10 @@ export default function SoulsList() {
           <div className="field" style={{ margin: 0 }}><select aria-label="Faiseur" value={maker} onChange={e => setMaker(e.target.value)}><option value="">Tous les faiseurs</option>{makers.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
         </div>
       )}
-      <p className="small" style={{ margin: "6px 2px" }}>{list.length} âme{list.length > 1 ? "s" : ""}</p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, margin: "6px 2px" }}>
+        <p className="small" style={{ margin: 0 }}>{list.length} âme{list.length > 1 ? "s" : ""}</p>
+        {list.length > 0 && <button className="btn ghost sm" style={{ flex: "none" }} onClick={exportCsv}><IDownload />Exporter (Excel)</button>}
+      </div>
       {list.length ? (
         <div className="list">{list.map(s => {
           const k = streak(s.id);

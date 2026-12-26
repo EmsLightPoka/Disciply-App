@@ -5,6 +5,8 @@ import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import { isGlobal, type Family, type Settings, type Soul } from "../../lib/types";
 import { Loading, Top } from "../../components/ui";
+import { IDownload } from "../../components/Icons";
+import { downloadCsv, stamp } from "../../lib/export";
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
@@ -26,7 +28,7 @@ export default function Overview() {
 
   return (
     <div className="page wide">
-      <Top title="Vue d'ensemble" sub="Totaux seulement : aucun nom n'apparaît ici." />
+      <Top title="Vue d'ensemble" sub="Totaux seulement : aucun nom n'apparaît ici." right={list ? <button className="btn ghost sm" style={{ flex: "none" }} onClick={() => exportOverview(list, fams, settings, scope === "all" ? campuses : null)}><IDownload />Exporter</button> : undefined} />
       {global && <div className="toggle" style={{ marginBottom: 12 }}>
         <button aria-pressed={scope === "campus"} onClick={() => setScope("campus")}>{campus?.name ?? "Ce campus"}</button>
         <button aria-pressed={scope === "all"} onClick={() => setScope("all")}>Toute l'église</button></div>}
@@ -42,6 +44,29 @@ export default function Overview() {
       </>}
     </div>
   );
+}
+
+/** Export Excel des totaux : parcours de croissance, par campus (si « toute l'église ») et par famille. */
+function exportOverview(souls: Soul[], fams: Family[], settings: Settings, campuses: { id: string; name: string }[] | null) {
+  const tableRow = (name: string, list: Soul[]) => {
+    const a = list.filter(s => s.state === "active").length, e = list.filter(s => s.state === "established").length, x = list.filter(s => s.state === "exited").length;
+    return [name, list.length, a, e, x, `${pct(a + e, list.length)}%`];
+  };
+  const rows: (string | number)[][] = [];
+  rows.push(["Parcours de croissance", "Nombre", "Part"]);
+  const funnel = [["Âmes reçues", souls.length], ...settings.steps.map(st => [st.label, souls.filter(s => s.steps?.[st.id]).length] as [string, number]),
+    ["Disciples affermis", souls.filter(s => s.state === "established").length], ["Devenues faiseurs", souls.filter(s => s.becameMaker).length] as [string, number]];
+  for (const [l, n] of funnel) rows.push([l, n, `${pct(Number(n), souls.length)}%`]);
+  rows.push([]);
+  const head = ["", "Reçues", "En suivi", "Affermies", "Sorties", "Maintien"];
+  if (campuses) {
+    rows.push(["Par campus", ...head.slice(1)]);
+    for (const c of campuses) rows.push(tableRow(c.name, souls.filter(s => s.campusId === c.id)));
+    rows.push([]);
+  }
+  rows.push(["Par famille", ...head.slice(1)]);
+  for (const f of fams) rows.push(tableRow(campuses ? `${f.name} · ${campuses.find(c => c.id === f.campusId)?.name ?? ""}` : f.name, souls.filter(s => s.familyId === f.id)));
+  downloadCsv(`disciply-vue-ensemble-${stamp()}`, rows);
 }
 
 /** À quelle étape perd-on des âmes ? */
