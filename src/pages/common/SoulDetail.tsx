@@ -363,7 +363,7 @@ export default function SoulDetail() {
         <Sheet title="Dieu a répondu 🙏" onClose={close}>
           <p className="small" style={{ marginTop: 0 }}>« {prayers[modal.idx]?.text} »</p>
           <div className="field"><label htmlFor="pd">Comment (facultatif)</label><input id="pd" value={text} onChange={e => setText(e.target.value)} placeholder="Ex. Elle a trouvé du travail" /></div>
-          <button className="btn primary block" disabled={busy} onClick={() => run(() => updateSoul(uid, s.id, { prayers: prayers.map((p, i) => i === modal.idx ? { ...p, answered: { at: new Date().toISOString(), note: text.trim() || undefined } } : p) }), "Exaucement noté. Gloire à Dieu !")}>Marquer comme exaucé</button>
+          <button className="btn primary block" disabled={busy} onClick={() => run(() => updateSoul(uid, s.id, { prayers: prayers.map((p, i) => i === modal.idx ? { ...p, answered: { at: new Date().toISOString(), ...(text.trim() ? { note: text.trim() } : {}) } } : p) }), "Exaucement noté. Gloire à Dieu !")}>Marquer comme exaucé</button>
         </Sheet>)}
       {modal?.kind === "life" && (
         <Sheet title={`Moment de vie pour ${fn}`} onClose={close}>
@@ -371,7 +371,7 @@ export default function SoulDetail() {
             {(["naissance", "mariage", "deuil", "maladie", "autre"] as LifeEventKind[]).map(k => <option key={k} value={k}>{LIFE_LABEL[k]}</option>)}</select></div>
           <div className="field"><label htmlFor="ld">Date</label><input id="ld" type="date" value={date} onChange={e => setDate(e.target.value)} /></div>
           <div className="field"><label htmlFor="ln">Précision (facultatif)</label><input id="ln" value={text} onChange={e => setText(e.target.value)} placeholder="Ex. Naissance de sa fille, décès de son père…" /></div>
-          <button className="btn primary block" disabled={busy} onClick={() => run(() => updateSoul(uid, s.id, { lifeEvents: [...lifeEvents, { kind: lifeKind, date, note: text.trim() || undefined, at: new Date().toISOString(), by: uid, byName: me.name }] }), "Moment de vie enregistré")}>Enregistrer</button>
+          <button className="btn primary block" disabled={busy} onClick={() => run(() => updateSoul(uid, s.id, { lifeEvents: [...lifeEvents, { kind: lifeKind, date, at: new Date().toISOString(), by: uid, byName: me.name, ...(text.trim() ? { note: text.trim() } : {}) }] }), "Moment de vie enregistré")}>Enregistrer</button>
         </Sheet>)}
       {modal?.kind === "campus" && <CampusTransfer s={s} onClose={close} />}
       {me.role === "maker" && s.makerId !== uid && <p className="small"><Link to="/ames">Retour à mes âmes</Link></p>}
