@@ -7,14 +7,47 @@ import { initials } from "../lib/souls";
 import { STATUS_LABEL } from "../lib/souls";
 
 // ---------- Toast ----------
-const ToastCtx = createContext<(msg: string) => void>(() => {});
+/** Action facultative affichée dans le toast, par ex. « Annuler ». */
+export type ToastAction = { label: string; fn: () => void };
+const ToastCtx = createContext<(msg: string, action?: ToastAction) => void>(() => {});
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [msg, setMsg] = useState<string | null>(null);
+  const [t, setT] = useState<{ msg: string; action?: ToastAction } | null>(null);
   const timer = useRef<number>(0);
-  const show = useCallback((m: string) => { setMsg(m); clearTimeout(timer.current); timer.current = window.setTimeout(() => setMsg(null), 2800); }, []);
-  return <ToastCtx.Provider value={show}>{children}{msg && <div className="toast" role="status">{msg}</div>}</ToastCtx.Provider>;
+  const show = useCallback((m: string, action?: ToastAction) => {
+    setT({ msg: m, action });
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setT(null), action ? 6000 : 2800);
+  }, []);
+  return <ToastCtx.Provider value={show}>{children}{t && (
+    <div className="toast" role="status">
+      <span>{t.msg}</span>
+      {t.action && <button className="toast-undo" onClick={() => { t.action!.fn(); setT(null); }}>{t.action.label}</button>}
+    </div>
+  )}</ToastCtx.Provider>;
 }
 export const useToast = () => useContext(ToastCtx);
+
+/** Mini-courbe (sparkline) : des valeurs de 0 à 1, dessinées en dégradé, sans axe. */
+export function Sparkline({ values, labels }: { values: number[]; labels?: string[] }) {
+  const w = 240, h = 48, pad = 4;
+  const n = values.length;
+  if (n < 2) return null;
+  const x = (i: number) => pad + (i * (w - 2 * pad)) / (n - 1);
+  const y = (v: number) => h - pad - v * (h - 2 * pad);
+  const line = values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
+  const area = `${line} L${x(n - 1).toFixed(1)} ${h - pad} L${x(0).toFixed(1)} ${h - pad} Z`;
+  return (
+    <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={labels ? `Tendance : ${values.map((v, i) => `${labels[i] ?? ""} ${Math.round(v * 100)}%`).join(", ")}` : "Tendance de présence"}>
+      <defs>
+        <linearGradient id="spark-g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#FEC604" /><stop offset="0.5" stopColor="#FE9B02" /><stop offset="1" stopColor="#FF7203" /></linearGradient>
+        <linearGradient id="spark-f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FE9B02" stopOpacity="0.22" /><stop offset="1" stopColor="#FE9B02" stopOpacity="0" /></linearGradient>
+      </defs>
+      <path d={area} fill="url(#spark-f)" />
+      <path d={line} fill="none" stroke="url(#spark-g)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      {values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={i === n - 1 ? 3.2 : 1.6} fill={i === n - 1 ? "#FF7203" : "#FE9B02"} />)}
+    </svg>
+  );
+}
 
 // ---------- Feuille du bas ----------
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {

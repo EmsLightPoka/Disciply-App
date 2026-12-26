@@ -348,3 +348,10 @@ table.t th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; 
 .netbar.on { background: var(--ok-soft); color: var(--ok); }
 @keyframes netbar-in { from { transform: translate(-50%, -14px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .netbar { animation: none; } }
+
+/* ---------- Toast : bouton d'annulation ---------- */
+.toast { display: inline-flex; align-items: center; gap: 12px; }
+.toast-undo { background: none; border: 0; color: #FEC27A; font-family: var(--f-display); font-weight: 700; font-size: 14px; padding: 2px 4px; text-decoration: underline; flex: none; }
+
+/* ---------- Mini-courbe ---------- */
+.spark { width: 100%; height: 48px; display: block; }
