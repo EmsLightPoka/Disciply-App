@@ -69,6 +69,13 @@ export default function SoulsList() {
       <Top title={role === "maker" ? "Mes âmes" : role === "shepherd" ? "Âmes de la famille" : "Toutes les âmes"} sub={`${active.length} en suivi`} />
       <label className="search"><ISearch /><input placeholder="Chercher un nom, un téléphone, un quartier" value={q} onChange={e => setQ(e.target.value)} aria-label="Chercher" /></label>
       <div className="filters">{FL.map(([k, l]) => <button key={k} aria-pressed={f === k} onClick={() => setF(k)}>{l}</button>)}</div>
+      {f === "bapteme" && (() => {
+        const today = new Date().toISOString().slice(0, 10);
+        const next = (settings.baptismDates ?? []).filter(d => d >= today).sort();
+        return <p className="small" style={{ margin: "2px 2px 6px" }}>{next.length
+          ? `Prochaine${next.length > 1 ? "s" : ""} session${next.length > 1 ? "s" : ""} de baptême : ${next.slice(0, 3).map(d => new Date(d + "T00:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long" })).join(", ")}.`
+          : "Aucune date de session de baptême enregistrée. Ajoute-les dans Réglages du campus."}</p>;
+      })()}
       {role !== "maker" && (
         <div className="grid2" style={{ marginBottom: 6 }}>
           {isCampusAdmin(role) && <div className="field" style={{ margin: 0 }}><select aria-label="Famille" value={fam} onChange={e => { setFam(e.target.value); setMaker(""); }}><option value="">Toutes les familles</option>{families.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>}
