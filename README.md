@@ -18,6 +18,9 @@ Elle s'utilise dans le navigateur, sur téléphone comme sur ordinateur, et s'in
 - **Programme de service.** Chaque mois, le pasteur choisit la famille qui sert à chaque culte du dimanche.
 - **Enregistrement limité.** Seule la famille de service enregistre les nouvelles âmes (NC et NA) : les faiseurs jusqu'à minuit le jour même, le berger et l'assistant jusqu'au lundi midi, le pasteur à tout moment. Le serveur refuse en dehors de ces fenêtres.
 - **À attribuer.** Les âmes enregistrées arrivent dans la liste À attribuer de la famille. Le berger ou l'assistant choisit le faiseur, proposé selon le sexe de l'âme (modifiable). Le faiseur reçoit une notification avec le contact.
+- **Transférer une âme.** Le berger, l'assistant ou le leader la fait passer d'un faiseur à un autre depuis sa fiche. L'historique et les présences suivent ; les deux faiseurs sont prévenus.
+- **Groupe WhatsApp de la famille.** Le berger enregistre le lien d'invitation du groupe ; la fiche de l'âme l'envoie par WhatsApp. WhatsApp ne permet pas à une application d'ajouter quelqu'un directement.
+- **Promouvoir une âme.** Le berger ou le leader crée son compte de faiseur depuis sa fiche, à tout moment.
 - **Rapport du lundi.** Chaque faiseur envoie son rapport ; le berger voit qui l'a envoyé, obtient un texte compilé au format fixe et l'envoie au pasteur.
 - **Familles d'impact.** Chacune a un pilote et/ou un copilote. FI le jeudi (rapport validé le vendredi), FI jeunes le mardi (validé le mercredi). Le pilote note présent ou absent avec la raison ; c'est écrit dans `impactReports` et sur la fiche de l'âme (`souls.impactLog`). Il lit `impactMembers` (nom, contact, quartier, âge), pas `souls`. Un faiseur ou un berger peut aussi piloter : `users.impactFamilyId`, donné par le leader.
 - **Notifications** dans l'application (cloche). Les notifications sur le téléphone viendront ensuite (elles demandent le forfait Blaze et des Cloud Functions).

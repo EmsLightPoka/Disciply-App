@@ -252,6 +252,41 @@ describe("berger et assistant", () => {
   });
 });
 
+describe("transfert et groupe WhatsApp", () => {
+  it("un transfert emporte toutes les présences : le nouveau faiseur les voit, l'ancien non", async () => {
+    const { writeBatch } = await import("firebase/firestore");
+    await env.withSecurityRulesDisabled(async ctx => {
+      const b = writeBatch(ctx.firestore());
+      for (let i = 0; i < 120; i++) b.set(doc(ctx.firestore(), `attendances/w${i}_s1`), { campusId: "yde", soulId: "s1", familyId: "amour", makerId: "grace", date: `d${i}`, present: true });
+      await b.commit();
+    });
+    const db = as("assist");
+    const att = await assertSucceeds(getDocs(query(collection(db, "attendances"), where("campusId", "==", "yde"), where("familyId", "==", "amour"), where("soulId", "==", "s1"))));
+    const b = writeBatch(db);
+    b.update(doc(db, "souls/s1"), { makerId: "paul" });
+    att.docs.forEach(d => b.update(d.ref, { makerId: "paul" }));
+    b.set(doc(db, "notifications/t1"), { campusId: "yde", userId: "paul", by: "assist", read: false, title: "x" });
+    b.set(doc(db, "notifications/t2"), { campusId: "yde", userId: "grace", by: "assist", read: false, title: "x" });
+    await assertSucceeds(b.commit());
+    await assertSucceeds(getDoc(doc(as("paul"), "attendances/w0_s1")));
+    await assertFails(getDoc(doc(as("grace"), "attendances/w0_s1")));
+    await assertFails(getDoc(doc(as("grace"), "souls/s1")));
+  });
+  it("berger et assistant changent seulement le lien du groupe de leur famille", async () => {
+    const whatsapp = "https://chat.whatsapp.com/AbCdEf123456GhIjKl";
+    await assertSucceeds(updateDoc(doc(as("berger"), "families/amour"), { whatsapp }));
+    await assertSucceeds(updateDoc(doc(as("assist"), "families/amour"), { whatsapp: null }));
+    await assertSucceeds(updateDoc(doc(as("pasteur"), "families/foi"), { whatsapp }));
+    await assertFails(updateDoc(doc(as("berger"), "families/foi"), { whatsapp }));
+    await assertFails(updateDoc(doc(as("grace"), "families/amour"), { whatsapp }));
+    await assertFails(updateDoc(doc(as("berger"), "families/amour"), { name: "X" }));
+    await assertFails(updateDoc(doc(as("berger"), "families/amour"), { whatsapp: "https://exemple.com/x" }));
+  });
+  it("transfert vers une autre famille : l'état du groupe est remis à zéro", async () => {
+    await assertSucceeds(updateDoc(doc(as("berger"), "souls/s1"), { familyId: "foi", makerId: null, groupInvitedAt: null, groupJoinedAt: null }));
+  });
+});
+
 describe("notifications", () => {
   it("chacun lit et marque comme lues seulement les siennes", async () => {
     await assertSucceeds(getDoc(doc(as("grace"), "notifications/n1")));

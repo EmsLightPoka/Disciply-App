@@ -88,7 +88,7 @@ export async function removePhoto(uid: string) {
 // ---------- Réglages et familles ----------
 export const saveSettings = (campusId: string, s: Settings) => setDoc(doc(db, "settings", campusId), s);
 export const createFamily = (campusId: string, name: string, shepherdId: string | null) => addDoc(collection(db, "families"), { campusId, name, shepherdId });
-export const updateFamily = (id: string, data: { name?: string; shepherdId?: string | null }) => updateDoc(doc(db, "families", id), data);
+export const updateFamily = (id: string, data: { name?: string; shepherdId?: string | null; whatsapp?: string | null }) => updateDoc(doc(db, "families", id), data);
 
 // ---------- Programme de service ----------
 /** Fenêtres d'enregistrement : faiseurs jusqu'à la fin du jour du culte, berger et assistant jusqu'au lendemain midi. */
@@ -136,31 +136,41 @@ export async function reportDifficulty(me: UserProfile, soulId: string, kind: st
 export const resolveDifficulty = (uid: string, soulId: string) =>
   updateDoc(doc(db, "souls", soulId), { difficulty: null, history: hist(uid, "Difficulté résolue"), ...stamp(uid) });
 
-/** Attribue l'âme et prévient le faiseur dans l'app, avec les coordonnées de l'âme. */
-export async function assignSoul(me: UserProfile, soul: Soul, maker: UserProfile | null) {
+/**
+ * Attribue l'âme, ou la fait passer d'un faiseur à un autre, et prévient les personnes concernées dans l'app.
+ * Les présences déjà pointées suivent l'âme : sans cela, le nouveau faiseur ne verrait ni l'historique ni les alertes.
+ */
+export async function assignSoul(me: UserProfile, soul: Soul, maker: UserProfile | null, previous?: UserProfile | null) {
+  const att = await getDocs(query(collection(db, "attendances"),
+    where("campusId", "==", soul.campusId), where("familyId", "==", soul.familyId), where("soulId", "==", soul.id)));
   const b = writeBatch(db);
+  const from = soul.makerId && soul.makerId !== maker?.id ? previous?.name ?? "un autre faiseur" : null;
   b.update(doc(db, "souls", soul.id), {
-    makerId: maker?.id ?? null, history: hist(me.id, maker ? `Attribuée à ${maker.name}` : "Retirée de son faiseur"), ...stamp(me.id)
+    makerId: maker?.id ?? null, history: hist(me.id, maker ? `Attribuée à ${maker.name}${from ? ` (suivie avant par ${from})` : ""}` : "Retirée de son faiseur"), ...stamp(me.id)
   });
-  if (maker) {
-    b.set(doc(collection(db, "notifications")), {
-      campusId: soul.campusId, userId: maker.id, kind: "assigned", read: false, by: me.id, createdAt: serverTimestamp(),
-      title: `Nouvelle âme : ${soul.name}`,
-      body: [soul.phone && `Téléphone : ${soul.phone}`, soul.neighborhood && `Quartier : ${soul.neighborhood}`, `${soul.status === "NC" ? "Nouveau converti" : "Nouvel arrivant"}, ${soul.service}`].filter(Boolean).join(" · "),
-      link: `/ames/${soul.id}`
-    });
-  }
+  att.docs.forEach(d => b.update(d.ref, { makerId: maker?.id ?? null }));
+  const notify = (userId: string, n: { kind: "assigned" | "info"; title: string; body: string; link?: string }) =>
+    b.set(doc(collection(db, "notifications")), { campusId: soul.campusId, userId, read: false, by: me.id, createdAt: serverTimestamp(), ...n });
+  if (maker) notify(maker.id, {
+    kind: "assigned", title: `${from ? "Âme transférée" : "Nouvelle âme"} : ${soul.name}`,
+    body: [soul.phone && `Téléphone : ${soul.phone}`, soul.neighborhood && `Quartier : ${soul.neighborhood}`, `${soul.status === "NC" ? "Nouveau converti" : "Nouvel arrivant"}, ${soul.service}`, from && `Suivie avant par ${from}`].filter(Boolean).join(" · "),
+    link: `/ames/${soul.id}`
+  });
+  // L'ancien faiseur ne voit plus la fiche : on le prévient, sans lien.
+  if (maker && from && soul.makerId && soul.makerId !== me.id) notify(soul.makerId, {
+    kind: "info", title: `${soul.name} est maintenant suivie par ${maker.name}`, body: `Transfert fait par ${me.name}. Merci pour ton suivi.`
+  });
   await b.commit();
 }
 
 export const transferSoul = (uid: string, soulId: string, familyId: string, familyName: string) =>
-  updateDoc(doc(db, "souls", soulId), { familyId, makerId: null, history: hist(uid, `Transférée vers la famille ${familyName}`), ...stamp(uid) });
+  updateDoc(doc(db, "souls", soulId), { familyId, makerId: null, groupInvitedAt: null, groupJoinedAt: null, history: hist(uid, `Transférée vers la famille ${familyName}`), ...stamp(uid) });
 export const exitSoul = (uid: string, soulId: string, reason: string) =>
   updateDoc(doc(db, "souls", soulId), { state: "exited", exitReason: reason, exitDate: today(), history: hist(uid, `Sortie du suivi : ${reason}`), ...stamp(uid) });
 export const establishSoul = (uid: string, soulId: string) =>
   updateDoc(doc(db, "souls", soulId), { state: "established", exitDate: today(), history: hist(uid, "Disciple affermi"), ...stamp(uid) });
 export const reinstateSoul = (uid: string, soulId: string) =>
-  updateDoc(doc(db, "souls", soulId), { state: "active", makerId: null, exitReason: deleteField(), exitDate: deleteField(), history: hist(uid, "Réintégrée dans le suivi"), ...stamp(uid) });
+  updateDoc(doc(db, "souls", soulId), { state: "active", makerId: null, becameMaker: deleteField(), exitReason: deleteField(), exitDate: deleteField(), history: hist(uid, "Réintégrée dans le suivi"), ...stamp(uid) });
 
 /** Suivi d'un appel ou d'un message : l'âme a répondu ou pas encore, avec un petit texte (repris dans le rapport du faiseur). */
 export async function logContact(me: UserProfile, soulId: string, answered: boolean, text: string) {
@@ -182,11 +192,17 @@ export const markImpactNotified = (uid: string, soulId: string, who: string, fi:
 export const markImpactContactSent = (uid: string, soulId: string, fi: string) =>
   updateDoc(doc(db, "souls", soulId), { impactContactSentAt: today(), history: hist(uid, `Contact du pilote de ${fi} envoyé à l'âme`), ...stamp(uid) });
 
+/** Groupe WhatsApp de la famille : WhatsApp ne laisse personne ajouter un membre de l'extérieur, on envoie donc le lien. */
+export const markGroupInvited = (uid: string, soulId: string) =>
+  updateDoc(doc(db, "souls", soulId), { groupInvitedAt: today(), history: hist(uid, "Lien du groupe WhatsApp de la famille envoyé"), ...stamp(uid) });
+export const setGroupJoined = (uid: string, soulId: string, on: boolean) =>
+  updateDoc(doc(db, "souls", soulId), { groupJoinedAt: on ? today() : null, history: hist(uid, on ? "Entrée dans le groupe WhatsApp de la famille" : "N'est plus dans le groupe WhatsApp de la famille"), ...stamp(uid) });
+
 /** Transfert vers un autre campus (super admin, pasteur principal) : fiche, notes et présences suivent, l'historique est gardé. */
 export async function transferSoulCampus(uid: string, soul: Soul, campusId: string, campusName: string, familyId: string, familyName: string) {
   const att = await getDocs(query(collection(db, "attendances"), where("soulId", "==", soul.id)));
   const b = writeBatch(db);
-  b.update(doc(db, "souls", soul.id), { campusId, familyId, makerId: null, impactFamilyId: null, impactSince: null, history: hist(uid, `Transférée vers le campus ${campusName}, famille ${familyName}`), ...stamp(uid) });
+  b.update(doc(db, "souls", soul.id), { campusId, familyId, makerId: null, impactFamilyId: null, impactSince: null, groupInvitedAt: null, groupJoinedAt: null, history: hist(uid, `Transférée vers le campus ${campusName}, famille ${familyName}`), ...stamp(uid) });
   if (soul.impactFamilyId) b.delete(doc(db, "impactMembers", soul.id));
   att.docs.forEach(d => b.update(d.ref, { campusId, familyId, makerId: null }));
   await b.commit();

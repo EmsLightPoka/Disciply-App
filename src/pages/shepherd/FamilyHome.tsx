@@ -4,6 +4,7 @@ import { useScope } from "../../lib/scope";
 import { currentSunday, lastSundays, shortDate } from "../../lib/dates";
 import { Avatar, Loading, Sparkline, Top } from "../../components/ui";
 import PilotReminder from "../../components/PilotReminder";
+import { FamilyGroupRow } from "../../components/FamilyGroup";
 import { FamilyMakers, usePublishFamilyStats } from "../../components/FamilyView";
 import { IAlert, ICheck, IInbox, IPlus, IUsers } from "../../components/Icons";
 
@@ -60,6 +61,7 @@ export default function FamilyHome() {
       {notPointed.length > 0 && <p className="small" style={{ margin: "0 2px 8px" }}>Pointage pas terminé : {notPointed.map(m => m.name).join(", ")}</p>}
       {myFamily ? <FamilyMakers familyId={myFamily.id} /> : <div className="empty">Aucune famille.</div>}
       {makers.length === 0 && <p className="small">Invite les faiseurs de ta famille depuis Équipe.</p>}
+      {myFamily && <FamilyGroupRow family={myFamily} />}
 
       {alerts.length > 0 && <>
         <div className="eyebrow">En alerte</div>

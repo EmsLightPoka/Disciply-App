@@ -45,6 +45,8 @@ export interface Family {
   campusId: string;
   name: string;
   shepherdId?: string | null;
+  /** Lien d'invitation du groupe WhatsApp de la famille (https://chat.whatsapp.com/…). */
+  whatsapp?: string | null;
 }
 
 export interface Step {
@@ -191,6 +193,9 @@ export interface Soul {
   lastInvite?: string;
   /** L'âme ne souhaite plus être contactée : sa volonté passe avant tout. */
   noContact?: { at: string; by: string; byName?: string; reason?: string } | null;
+  /** Groupe WhatsApp de la famille : lien envoyé (date), puis entrée dans le groupe confirmée (date). */
+  groupInvitedAt?: string | null;
+  groupJoinedAt?: string | null;
   /** Devenue faiseur de disciples. */
   becameMaker?: boolean;
   history?: HistoryEntry[];
