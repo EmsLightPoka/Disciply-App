@@ -14,6 +14,7 @@ import { isCampusAdmin, isLeader } from "../../lib/types";
 import AssignSheet from "../../components/AssignSheet";
 import { fullDate, lastSundays, shortDate, today } from "../../lib/dates";
 import { STATUS_LABEL, ageBand, formatPhone, stepCount, telHref, waHref } from "../../lib/souls";
+import { downloadCsv, stamp } from "../../lib/export";
 import { Avatar, Loading, Sheet, Top, frError, useToast } from "../../components/ui";
 import { IChat, IPhone, IPlus } from "../../components/Icons";
 import SoulForm from "./SoulForm";
@@ -59,6 +60,33 @@ export default function SoulDetail() {
   }
 
   const manager = isLeader(me.role) || isCampusAdmin(me.role);
+
+  function exportPerson(soul: Soul) {
+    const stateLabel = soul.state === "established" ? "Disciple affermi" : soul.state === "exited" ? "Sortie du suivi" : "En suivi";
+    const rows: (string | number)[][] = [
+      ["Fiche de suivi", soul.name],
+      ["Téléphone", soul.phone ? formatPhone(soul.phone) : ""],
+      ["Sexe", soul.gender === "F" ? "Femme" : "Homme"],
+      ["Âge", soul.age ?? ""], ["Quartier", soul.neighborhood], ["Statut", STATUS_LABEL[soul.status]],
+      ["État", stateLabel], ["Famille", familyName(soul.familyId)], ["Faiseur", workerName(soul.makerId)],
+      ["Invitée par", soul.inviter ?? ""], ["Date d'arrivée", soul.arrivalDate],
+      ["Ne plus contacter", soul.noContact ? `oui (${soul.noContact.at.slice(0, 10)})` : "non"],
+      [],
+      ["Étapes de croissance", "Date", "Détail"],
+      ...settings.steps.map(st => [st.label, soul.steps?.[st.id]?.date ?? "non validée", soul.steps?.[st.id]?.detail ?? ""]),
+      [],
+      ["Présences (dimanches récents)", "Statut"],
+      ...lastSundays(26).reverse().map(d => {
+        const a = att?.get(d); const e = !a && pendingMap.get(soul.id)?.has(d);
+        return [d, a ? (a.present ? "Présent" : `Absent${a.reason ? " · " + a.reason : ""}`) : e ? "En attente" : "—"];
+      }),
+      [],
+      ["Notes", "Auteur", "Date"],
+      ...notesQ.data.map(n => [n.text, n.authorName, n.createdAt ? n.createdAt.toDate().toISOString().slice(0, 10) : ""])
+    ];
+    downloadCsv(`disciply-${soul.name.replace(/\s+/g, "-").toLowerCase()}-${stamp()}`, rows);
+  }
+
   const [diffKind, setDiffKind] = [detail, setDetail];
   const step = modal && (modal.kind === "step" || modal.kind === "cancel") ? settings.steps.find(x => x.id === modal.stepId)! : null;
 
@@ -208,9 +236,10 @@ export default function SoulDetail() {
             {s.state === "active" && <button disabled={busy} onClick={() => run(() => establishSoul(uid, s.id), "Bravo ! Disciple affermi")}>Marquer comme disciple affermi{k < total && <span className="small">{k}/{total} étapes</span>}</button>}
             {s.state === "active" && <button onClick={() => setModal({ kind: "exit" })}>Sortir du suivi (archiver)</button>}
             {s.state !== "active" && manager && <button disabled={busy} onClick={() => run(() => reinstateSoul(uid, s.id), "Âme réintégrée : elle est dans À attribuer")}>Réintégrer dans le suivi</button>}
+            <button onClick={() => { exportPerson(s); close(); }}>Exporter ses données (Excel)</button>
             {isCampusAdmin(me.role) && <button style={{ color: "var(--bad)" }} onClick={() => setModal({ kind: "delete" })}>Supprimer définitivement</button>}
           </div>
-          <p className="small" style={{ marginTop: 12 }}>Tout est daté et signé dans l'historique. {isCampusAdmin(me.role) ? "Une suppression laisse une trace dans le journal du campus." : "Une âme n'est jamais supprimée : elle est archivée et peut être réintégrée."}</p>
+          <p className="small" style={{ marginTop: 12 }}>Tout est daté et signé dans l'historique. {isCampusAdmin(me.role) ? "L'export rassemble la fiche, les présences et les notes (utile si la personne demande ses données). Une suppression laisse une trace dans le journal du campus." : "Une âme n'est jamais supprimée : elle est archivée et peut être réintégrée."}</p>
         </Sheet>)}
       {modal?.kind === "assign" && <AssignSheet soul={s} onClose={close} />}
       {modal?.kind === "difficulty" && (

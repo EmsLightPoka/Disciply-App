@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { bootstrapMaster } from "../../lib/api";
-import { Loading, Logo, frError } from "../../components/ui";
+import { Loading, Logo, PasswordStrength, frError } from "../../components/ui";
 
 /** Première utilisation : le compte de l'administrateur de l'application et le premier campus. Une seule fois. */
 export default function Setup() {
@@ -46,7 +46,7 @@ export default function Setup() {
             <div className="field"><label htmlFor="city">Ville</label><input id="city" value={city} onChange={e => setCity(e.target.value)} /></div>
             <div className="field"><label htmlFor="name">Ton nom</label><input id="name" required value={name} onChange={e => setName(e.target.value)} autoComplete="name" /></div>
             <div className="field"><label htmlFor="email">Adresse e-mail</label><input id="email" type="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" /></div>
-            <div className="field"><label htmlFor="pw">Mot de passe</label><input id="pw" type="password" required minLength={8} value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" /><span className="hint">8 caractères minimum</span></div>
+            <div className="field"><label htmlFor="pw">Mot de passe</label><input id="pw" type="password" required minLength={8} value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" /><span className="hint">8 caractères minimum. Pour un mot de passe fort, mélange majuscules, chiffres et un symbole.</span><PasswordStrength value={pw} /></div>
             <button className="btn primary block" disabled={busy}>{busy ? "Création…" : "Créer le compte"}</button>
           </form>
         </>

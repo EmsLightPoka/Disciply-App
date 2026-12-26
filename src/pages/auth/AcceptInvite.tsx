@@ -4,7 +4,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { acceptInvitation } from "../../lib/api";
 import { ROLE_LABEL, type Invitation } from "../../lib/types";
-import { Loading, Logo, frError } from "../../components/ui";
+import { Loading, Logo, PasswordStrength, frError } from "../../components/ui";
 import { useSession } from "../../lib/session";
 
 export default function AcceptInvite() {
@@ -69,7 +69,7 @@ export default function AcceptInvite() {
             <div className="field"><label>Sexe</label><div className="toggle">
               <button type="button" aria-pressed={gender === "F"} onClick={() => setGender("F")}>Femme</button>
               <button type="button" aria-pressed={gender === "H"} onClick={() => setGender("H")}>Homme</button></div></div>
-            <div className="field"><label htmlFor="pw">Mot de passe</label><input id="pw" type="password" required minLength={8} value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" /><span className="hint">8 caractères minimum</span></div>
+            <div className="field"><label htmlFor="pw">Mot de passe</label><input id="pw" type="password" required minLength={8} value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" /><span className="hint">8 caractères minimum. Mélange majuscules, chiffres et un symbole pour un mot de passe fort.</span><PasswordStrength value={pw} /></div>
             <div className="field"><label htmlFor="pw2">Confirmer le mot de passe</label><input id="pw2" type="password" required value={pw2} onChange={e => setPw2(e.target.value)} autoComplete="new-password" /></div>
             <button className="btn primary block" disabled={busy}>{busy ? "Création…" : "Créer mon compte"}</button>
           </form>

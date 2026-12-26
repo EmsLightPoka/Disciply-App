@@ -160,6 +160,32 @@ function QuickSearch() {
   );
 }
 
+/** Note la robustesse d'un mot de passe, de 0 (vide) à 4 (fort). */
+export function scorePassword(pw: string): number {
+  if (!pw) return 0;
+  let s = 0;
+  if (pw.length >= 8) s++;
+  if (pw.length >= 12) s++;
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) s++;
+  if (/\d/.test(pw) && /[^A-Za-z0-9]/.test(pw)) s++;
+  else if (/\d/.test(pw) || /[^A-Za-z0-9]/.test(pw)) s += 0.5;
+  return Math.min(4, Math.round(s));
+}
+
+/** Jauge de robustesse du mot de passe, aux couleurs de l'app. */
+export function PasswordStrength({ value }: { value: string }) {
+  if (!value) return null;
+  const s = scorePassword(value);
+  const label = value.length < 8 ? "Trop court (8 caractères minimum)" : s <= 1 ? "Faible" : s === 2 ? "Moyen" : s === 3 ? "Bon" : "Fort";
+  const color = value.length < 8 || s <= 1 ? "var(--bad)" : s === 2 ? "var(--warn)" : "var(--ok)";
+  return (
+    <div className="pwmeter" aria-live="polite">
+      <span className="pwmeter-track"><b style={{ width: `${Math.max(8, (Math.min(s, 4) / 4) * 100)}%`, background: color }} /></span>
+      <span className="pwmeter-l" style={{ color }}>{label}</span>
+    </div>
+  );
+}
+
 export const Avatar = ({ name, lg }: { name: string; lg?: boolean }) => <span className={"av" + (lg ? " lg" : "")} aria-hidden="true">{initials(name)}</span>;
 export const Dots = ({ n, total }: { n: number; total: number }) => (
   <span className="dots" aria-label={`${n} étapes sur ${total}`}>{Array.from({ length: total }, (_, i) => <i key={i} className={i < n ? "on" : ""} />)}</span>
