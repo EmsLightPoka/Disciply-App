@@ -3,6 +3,7 @@ import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import { currentSunday, lastSundays, shortDate } from "../../lib/dates";
 import { Avatar, Loading, Sparkline, Top } from "../../components/ui";
+import PilotReminder from "../../components/PilotReminder";
 import { FamilyGroupRow } from "../../components/FamilyGroup";
 import { FamilyMakers, usePublishFamilyStats } from "../../components/FamilyView";
 import { IAlert, ICheck, IInbox, IPlus, IUsers } from "../../components/Icons";
@@ -40,6 +41,7 @@ export default function FamilyHome() {
         <Link to="/a-attribuer" className="stat" style={{ textDecoration: "none", color: "inherit" }}><div className="ic"><IInbox /></div><div className="v">{unassigned.length}</div><div className="l">à attribuer</div></Link>
         <div className="stat"><div className="ic bad"><IAlert /></div><div className="v">{alerts.length}</div><div className="l">en alerte</div></div>
       </div>
+      <PilotReminder />
 
       {showTrend && <>
         <div className="eyebrow">Tendance de présence · 8 dimanches</div>

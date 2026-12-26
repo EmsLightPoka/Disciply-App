@@ -8,7 +8,7 @@ import { IBell, IUser } from "../../components/Icons";
 export default function More() {
   const { profile } = useSession();
   if (!profile) return null;
-  const links = [...navItems(profile.role), ["/notifications", "Notifications", <IBell />, false] as const, ["/profil", "Profil", <IUser />, false] as const];
+  const links = [...navItems(profile), ["/notifications", "Notifications", <IBell />, false] as const, ["/profil", "Profil", <IUser />, false] as const];
   return (
     <div className="page">
       <Top title="Plus" sub="Tous les écrans de l'application." />

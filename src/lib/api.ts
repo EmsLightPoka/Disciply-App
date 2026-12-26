@@ -44,6 +44,7 @@ export async function acceptInvitation(inv: Invitation, name: string, phone: str
   const b = writeBatch(db);
   b.set(doc(db, "users", cred.user.uid), {
     name, email: inv.email, phone, gender, role: inv.role, campusId: inv.campusId, familyId: inv.familyId,
+    ...(inv.impactFamilyId ? { impactFamilyId: inv.impactFamilyId } : {}),
     active: true, inviteId: inv.id, createdAt: serverTimestamp()
   });
   b.update(doc(db, "invitations", inv.id), { usedBy: cred.user.uid, usedAt: serverTimestamp() });
@@ -57,6 +58,7 @@ function randomId(len = 24) {
 
 export async function createInvitation(me: UserProfile, data: {
   name: string; email: string; role: Role; campusId: string | null; campusName?: string; familyId: string | null; familyName?: string; gender?: "F" | "H";
+  impactFamilyId?: string; impactFamilyName?: string;
 }) {
   const id = randomId();
   const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined));
@@ -202,8 +204,10 @@ export const setNoContact = (me: UserProfile, soulId: string, on: boolean, reaso
     history: hist(me.id, on ? `Ne souhaite plus être contactée${reason ? " : " + reason : ""}` : "Accepte à nouveau d'être contactée"), ...stamp(me.id)
   });
 export const markInvited = (uid: string, soulId: string) => updateDoc(doc(db, "souls", soulId), { lastInvite: today(), ...stamp(uid) });
-export const markImpactNotified = (uid: string, soulId: string, fi: string) =>
-  updateDoc(doc(db, "souls", soulId), { impactNotifiedAt: today(), history: hist(uid, `Pilote et hôte de ${fi} prévenus`), ...stamp(uid) });
+export const markImpactNotified = (uid: string, soulId: string, who: string, fi: string) =>
+  updateDoc(doc(db, "souls", soulId), { impactNotifiedAt: today(), history: hist(uid, `Contact envoyé ${who} de ${fi}`), ...stamp(uid) });
+export const markImpactContactSent = (uid: string, soulId: string, fi: string) =>
+  updateDoc(doc(db, "souls", soulId), { impactContactSentAt: today(), history: hist(uid, `Contact du pilote de ${fi} envoyé à l'âme`), ...stamp(uid) });
 
 /** Groupe WhatsApp de la famille : WhatsApp ne laisse personne ajouter un membre de l'extérieur, on envoie donc le lien. */
 export const markGroupInvited = (uid: string, soulId: string) =>
@@ -215,14 +219,18 @@ export const setGroupJoined = (uid: string, soulId: string, on: boolean) =>
 export async function transferSoulCampus(uid: string, soul: Soul, campusId: string, campusName: string, familyId: string, familyName: string) {
   const att = await getDocs(query(collection(db, "attendances"), where("soulId", "==", soul.id)));
   const b = writeBatch(db);
-  b.update(doc(db, "souls", soul.id), { campusId, familyId, makerId: null, impactFamilyId: null, groupInvitedAt: null, groupJoinedAt: null, history: hist(uid, `Transférée vers le campus ${campusName}, famille ${familyName}`), ...stamp(uid) });
+  b.update(doc(db, "souls", soul.id), { campusId, familyId, makerId: null, impactFamilyId: null, impactSince: null, groupInvitedAt: null, groupJoinedAt: null, history: hist(uid, `Transférée vers le campus ${campusName}, famille ${familyName}`), ...stamp(uid) });
+  if (soul.impactFamilyId) b.delete(doc(db, "impactMembers", soul.id));
   att.docs.forEach(d => b.update(d.ref, { campusId, familyId, makerId: null }));
   await b.commit();
 }
 /** Une âme supprimée laisse une trace : rien ne s'efface en silence. */
 export async function deleteSoulLogged(me: UserProfile, soul: Soul) {
   await addDoc(collection(db, "audit"), { campusId: soul.campusId, kind: "soul-deleted", soulId: soul.id, soulName: soul.name, by: me.id, byName: me.name, at: serverTimestamp() });
-  await deleteDoc(doc(db, "souls", soul.id));
+  const b = writeBatch(db);
+  b.delete(doc(db, "impactMembers", soul.id));
+  b.delete(doc(db, "souls", soul.id));
+  await b.commit();
 }
 /** Passation : réattribue en bloc les âmes d'un faiseur qui s'en va (vers un autre faiseur, ou dans « À attribuer » si null). */
 export async function reassignSouls(me: UserProfile, souls: Soul[], toMakerId: string | null, toName: string) {
@@ -299,6 +307,7 @@ export async function createAccountNow(inv: Invitation, phone: string, password:
     const b = writeBatch(d2);
     b.set(doc(d2, "users", cred.user.uid), {
       name: inv.name, email: inv.email, phone, gender: inv.gender ?? null, role: inv.role, campusId: inv.campusId, familyId: inv.familyId,
+      ...(inv.impactFamilyId ? { impactFamilyId: inv.impactFamilyId } : {}),
       active: true, inviteId: inv.id, createdAt: serverTimestamp()
     });
     b.update(doc(d2, "invitations", inv.id), { usedBy: cred.user.uid, usedAt: serverTimestamp() });

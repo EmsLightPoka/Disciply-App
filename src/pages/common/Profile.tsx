@@ -33,7 +33,7 @@ export default function Profile() {
       <div className="card"><PhotoEditor me={me}>
           <div style={{ fontWeight: 500, fontSize: 17 }}>{me.name}</div>
           <div className="small">{ROLE_LABEL[me.role]}</div>
-          <div className="small">{isCampusAdmin(me.role) ? (campus?.name ? `Campus ${campus.name}` : settings.churchName) : myFamily ? `Famille ${myFamily.name}` : "Famille non définie"}</div>
+          <div className="small">{isCampusAdmin(me.role) ? (campus?.name ? `Campus ${campus.name}` : settings.churchName) : me.role === "pilot" ? "Pilote ou copilote" : myFamily ? `Famille ${myFamily.name}` : "Famille non définie"}</div>
       </PhotoEditor></div>
 
       <div className="eyebrow">Mes informations</div>

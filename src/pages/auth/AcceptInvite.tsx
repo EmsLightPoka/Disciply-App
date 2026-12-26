@@ -58,6 +58,7 @@ export default function AcceptInvite() {
             <dl className="kv">
               <dt>Rôle</dt><dd>{ROLE_LABEL[inv.role]}</dd>
               <dt>Campus</dt><dd>{inv.campusName ?? "Tous les campus"}</dd>
+              {inv.impactFamilyName && <><dt>Famille d'impact</dt><dd>{inv.impactFamilyName}</dd></>}
               {inv.familyName && <><dt>Famille</dt><dd>{inv.familyName}</dd></>}
               <dt>E-mail</dt><dd>{inv.email}</dd>
             </dl>

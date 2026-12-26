@@ -5,10 +5,12 @@ import { useDocument, useQuery } from "../../lib/hooks";
 import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import { familyReportId, makerReportId, markAttendance, refreshFamilyReport, sendFamilyReport, submitMakerReport } from "../../lib/api";
-import { buildFamilyReport, contactsOf, countWeek } from "../../lib/report";
+import AbsenceSheet from "../../components/AbsenceSheet";
+import { absencesOf, buildFamilyReport, contactsOf, countWeek } from "../../lib/report";
+import { impactWeek } from "../../lib/impact";
 import Dashboard, { ReportShare } from "../../components/Dashboard";
 import { addDays, currentSunday, fullDate, lastSundays, today } from "../../lib/dates";
-import { isCampusAdmin, isLeader, type FamilyReport, type MakerReport, type UserProfile } from "../../lib/types";
+import { isCampusAdmin, isLeader, type FamilyReport, type MakerReport, type Soul, type UserProfile } from "../../lib/types";
 import { Avatar, Top, copyText, frError, useToast } from "../../components/ui";
 
 /** Rapport de la semaine : le faiseur l'envoie le lundi, le berger compile, le pasteur reçoit. */
@@ -49,6 +51,7 @@ function MakerView({ week }: { week: string }) {
   }, [active, attendance, pending, week]);
   const waiting = active.filter(s => pending.get(s.id)?.has(week));
   const ct = contactsOf(active, week);
+  const fiw = impactWeek(active, week);
   const base = { campusId: campusId!, familyId: me.familyId!, makerId: me.id, makerName: me.name, week };
 
   // Complément : dès qu'un « E » est confirmé, le rapport déjà envoyé se met à jour tout seul.
@@ -67,28 +70,43 @@ function MakerView({ week }: { week: string }) {
       toast("Rapport envoyé à ton berger");
     } catch (e) { toast(frError(e)); } finally { setBusy(false); }
   }
-  const mark = (soulId: string, present: boolean) => {
-    const s = active.find(x => x.id === soulId)!;
-    markAttendance(me.id, s, week, present, present ? undefined : "Motif non indiqué").catch(e => toast(frError(e)));
+  const [askFor, setAskFor] = useState<Soul | null>(null);
+  const absences = absencesOf(active, week, attendance);
+  const mark = (s: Soul, present: boolean, reason?: string) => {
+    markAttendance(me.id, s, week, present, reason).catch(e => toast(frError(e)));
   };
   const isThursday = new Date().getDay() === 4;
 
   return <>
     {sent.data && <div className="success">Rapport envoyé{sent.data.submittedAt ? ` le ${sent.data.submittedAt.toDate().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}` : ""}{sent.data.complementAt ? `, complété le ${sent.data.complementAt.toDate().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}` : ""}. Il se met à jour tout seul quand tu confirmes une présence.</div>}
-    <Dashboard d={{ ...r, withFi: active.filter(s => s.impactFamilyId).length, answered: ct.answered.length, contacted: ct.answered.length + ct.waiting.length }} />
+    <Dashboard d={{ ...r, withFi: active.filter(s => s.impactFamilyId).length, fiPresent: fiw.present, fiAbsent: fiw.absent.length, answered: ct.answered.length, contacted: ct.answered.length + ct.waiting.length }} />
 
     <div className="eyebrow">Complément du jeudi{isThursday ? " · c'est aujourd'hui" : ""}</div>
     {waiting.length ? <div className="list">{waiting.map(s => (
       <div className="row" key={s.id}><Avatar name={s.name} />
         <span className="main-col"><div className="name">{s.name}</div><div className="meta">En attente : pas encore de retour</div></span>
-        <div className="seg"><button className="p" aria-label={`${s.name} présent`} onClick={() => mark(s.id, true)}>P</button><button className="a" aria-label={`${s.name} absent`} onClick={() => mark(s.id, false)}>A</button></div>
+        <div className="seg"><button className="p" aria-label={`${s.name} présent`} onClick={() => mark(s, true)}>P</button><button className="a" aria-label={`${s.name} absent`} onClick={() => setAskFor(s)}>A</button></div>
       </div>))}</div>
       : <div className="empty" style={{ padding: 14 }}>Aucune âme en attente pour ce dimanche.</div>}
     <p className="small">Le dimanche et le lundi, pointe P, A ou E (en attente). Le jeudi, confirme les « E » ici : ton rapport, celui du berger et celui du pasteur se mettent à jour tout seuls.</p>
 
+    <div className="eyebrow">Absences au culte et raisons</div>
+    <div className="list">{absences.length ? absences.map(a => (
+      <div className="row" key={a.soul.id}><Avatar name={a.soul.name} />
+        <span className="main-col"><div className="name">{a.soul.name}</div><div className="meta" style={a.reason ? undefined : { color: "var(--bad)" }}>{a.reason ?? "Raison à préciser"}</div></span>
+        <button className={"btn sm " + (a.reason ? "ghost" : "primary")} style={{ flex: "none" }} onClick={() => setAskFor(a.soul)}>{a.reason ? "Modifier" : "Préciser"}</button></div>))
+      : <div className="empty" style={{ padding: 14 }}>Aucune absence notée pour ce dimanche.</div>}</div>
+    {askFor && <AbsenceSheet name={askFor.name} reason={attendance.get(askFor.id)?.get(week)?.reason} onSave={r => mark(askFor, false, r)} onClose={() => setAskFor(null)} />}
+
     <div className="eyebrow">Suivi des appels de la semaine</div>
     {ct.answered.length + ct.waiting.length > 0 && <p className="small" style={{ margin: "0 2px 6px" }}>{ct.coming.length} viennent · {ct.notComing.length} ne viennent pas · {ct.waiting.length} pas encore joint{ct.waiting.length > 1 ? "es" : "e"}</p>}
     <div className="list">{ct.answered.length + ct.waiting.length ? [...ct.answered, ...ct.waiting].map(s => <div className="note" key={s.id}><b style={{ fontWeight: 500 }}>{s.name}</b> · {s.lastContact!.answered ? "a répondu" : "pas encore répondu"}{s.lastContact!.willCome === true ? " · vient ✅" : s.lastContact!.willCome === false ? " · ne vient pas" : ""}{s.lastContact!.text ? ` · ${s.lastContact!.text}` : ""}</div>) : <div className="empty" style={{ padding: 14 }}>Note sur la fiche de chaque âme si elle a répondu et si elle vient au culte.</div>}</div>
+
+    <div className="eyebrow">Famille d'impact · rencontres de la semaine</div>
+    <div className="list">{fiw.present + fiw.absent.length ? <>
+      <div className="note">{fiw.present} présence{fiw.present > 1 ? "s" : ""} · {fiw.absent.length} absence{fiw.absent.length > 1 ? "s" : ""}</div>
+      {fiw.absent.map((a, i) => <div className="note" key={i}><b style={{ fontWeight: 500 }}>{a.name}</b> · absente : {a.reason}</div>)}</>
+      : <div className="empty" style={{ padding: 14 }}>Aucune présence notée par les pilotes cette semaine.</div>}</div>
 
     <div className="eyebrow">Difficultés signalées</div>
     <div className="list">{r.difficulties.length ? r.difficulties.map(d => <div className="note" key={d.soulName}><b style={{ fontWeight: 500 }}>{d.soulName}</b> · {d.text}</div>) : <div className="empty" style={{ padding: 14 }}>Aucune. Signale une difficulté depuis la fiche de l'âme.</div>}</div>
@@ -172,8 +190,8 @@ function PastorView({ week }: { week: string }) {
   });
   const sentList = live.filter(x => x.fr);
   const missing = live.filter(x => !x.fr).map(x => x.f.name);
-  const total = live.reduce((a, x) => ({ souls: a.souls + x.totals.souls, present: a.present + x.totals.present, absent: a.absent + x.totals.absent, pending: a.pending + x.totals.pending, notPointed: a.notPointed + x.totals.notPointed, newSouls: a.newSouls + x.totals.newSouls, withFi: a.withFi + x.totals.withFi, answered: a.answered + x.totals.answered, contacted: a.contacted + x.totals.contacted, reports: a.reports + x.totals.reports, makers: a.makers + x.totals.makers }),
-    { souls: 0, present: 0, absent: 0, pending: 0, notPointed: 0, newSouls: 0, withFi: 0, answered: 0, contacted: 0, reports: 0, makers: 0 });
+  const total = live.reduce((a, x) => ({ souls: a.souls + x.totals.souls, present: a.present + x.totals.present, absent: a.absent + x.totals.absent, pending: a.pending + x.totals.pending, notPointed: a.notPointed + x.totals.notPointed, newSouls: a.newSouls + x.totals.newSouls, withFi: a.withFi + x.totals.withFi, fiPresent: a.fiPresent + x.totals.fiPresent, fiAbsent: a.fiAbsent + x.totals.fiAbsent, answered: a.answered + x.totals.answered, contacted: a.contacted + x.totals.contacted, reports: a.reports + x.totals.reports, makers: a.makers + x.totals.makers }),
+    { souls: 0, present: 0, absent: 0, pending: 0, notPointed: 0, newSouls: 0, withFi: 0, fiPresent: 0, fiAbsent: 0, answered: 0, contacted: 0, reports: 0, makers: 0 });
   const all = sentList.map(x => x.text).join("\n\n────────\n\n");
   void toast; void today;
 

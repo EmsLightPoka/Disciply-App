@@ -2,7 +2,9 @@ rules_version = '2';
 
 // Disciply : règles d'accès.
 // Rôles : master (administrateur de l'application, tous les campus), admin (pasteur d'un campus),
-// shepherd (berger d'une famille), assistant (assistant berger), maker (faiseur de disciples).
+// shepherd (berger d'une famille), assistant (assistant berger), maker (faiseur de disciples),
+// pilot (pilote ou copilote d'une famille d'impact, sans accès aux fiches des âmes).
+// Un ouvrier de n'importe quel rôle peut aussi piloter une FI : c'est son impactFamilyId, donné par le leader, qui compte.
 // Toutes les données portent un campusId : un campus ne voit jamais les données d'un autre.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -33,7 +35,11 @@ service cloud.firestore {
     // Vignette de profil : une petite image JPEG intégrée, jamais une adresse externe.
     function photoOk(d) { return d.get('photo', null) == null
       || (d.photo is string && d.photo.size() < 40000 && d.photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+')); }
-    function validRole(r) { return r in ['master', 'pastor', 'admin', 'shepherd', 'assistant', 'maker']; }
+    function validRole(r) { return r in ['master', 'pastor', 'admin', 'shepherd', 'assistant', 'maker', 'pilot']; }
+    // Pilote ou copilote de cette famille d'impact.
+    function pilotOf(c, fi) { return active() && fi != null && myCampus() == c && me().get('impactFamilyId', null) == fi; }
+    // Même famille de disciples (un pilote n'en a pas).
+    function sameFamily(d) { return active() && role() != 'pilot' && d.campusId == myCampus() && d.familyId == myFamily(); }
 
     // ---------- Installation : le tout premier compte devient administrateur de l'application ----------
     match /meta/bootstrap {
@@ -85,9 +91,9 @@ service cloud.firestore {
     // ---------- Profils des ouvriers ----------
     match /users/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || isAdminOf(resource.data.campusId)
-        || (active() && resource.data.campusId == myCampus() && resource.data.familyId == myFamily()));
+        || sameFamily(resource.data));
       allow list: if isAdminOf(resource.data.campusId)
-        || (active() && resource.data.campusId == myCampus() && resource.data.familyId == myFamily())
+        || sameFamily(resource.data)
         // Pour envoyer le rapport compilé : le berger retrouve le ou les pasteurs de son campus.
         || (isLeader() && resource.data.campusId == myCampus() && resource.data.role == 'admin');
 
@@ -124,7 +130,7 @@ service cloud.firestore {
     match /photos/{uid} {
       function owner() { return get(/databases/$(database)/documents/users/$(uid)).data; }
       allow get: if signedIn() && (request.auth.uid == uid || isAdminOf(owner().campusId)
-        || (active() && owner().campusId == myCampus() && owner().familyId == myFamily()));
+        || sameFamily(owner()));
       allow create, update: if active() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['image', 'updatedAt'])
         && request.resource.data.image is string && request.resource.data.image.size() < 400000
@@ -140,7 +146,9 @@ service cloud.firestore {
         && before.email.lower() == request.auth.token.email.lower()
         && before.role == data.role
         && before.campusId == data.campusId
-        && before.familyId == data.familyId;
+        && before.familyId == data.familyId
+        // Seule l'invitation du leader donne une famille d'impact à piloter.
+        && before.get('impactFamilyId', null) == data.get('impactFamilyId', null);
     }
 
     // ---------- Invitations ----------
@@ -153,8 +161,8 @@ service cloud.firestore {
       allow create: if request.resource.data.usedBy == null && (request.resource.data.role != 'master' || isFirst())
         && (request.resource.data.role != 'pastor' || isMaster()) && (
         isGlobal()
-        || (isAdminOf(request.resource.data.campusId) && request.resource.data.role in ['admin', 'shepherd', 'assistant', 'maker'])
-        || (isShepherd() && request.resource.data.role in ['maker', 'assistant']
+        || (isAdminOf(request.resource.data.campusId) && request.resource.data.role in ['admin', 'shepherd', 'assistant', 'maker', 'pilot'])
+        || (isShepherd() && request.resource.data.role in ['maker', 'assistant'] && request.resource.data.get('impactFamilyId', null) == null
             && request.resource.data.campusId == myCampus() && request.resource.data.familyId == myFamily()));
       allow update: if signedIn()
         && resource.data.usedBy == null
@@ -178,6 +186,30 @@ service cloud.firestore {
       allow read: if inCampus(resource.data.campusId);
       allow create: if isAdminOf(request.resource.data.campusId);
       allow update: if isAdminOf(resource.data.campusId) && unchanged('campusId');
+      allow delete: if isAdminOf(resource.data.campusId);
+    }
+
+    // ---------- Âmes d'une FI : seulement ce que le pilote doit savoir (nom, contact, quartier, âge), jamais la fiche de suivi ----------
+    match /impactMembers/{soulId} {
+      function soulNow() { return get(/databases/$(database)/documents/souls/$(soulId)).data; }
+      function soulAfter() { return getAfter(/databases/$(database)/documents/souls/$(soulId)).data; }
+      allow get: if (resource != null && (isAdminOf(resource.data.campusId) || pilotOf(resource.data.campusId, resource.data.impactFamilyId)))
+        || canSeeSoul(soulNow());
+      allow list: if isAdminOf(resource.data.campusId) || pilotOf(resource.data.campusId, resource.data.impactFamilyId);
+      allow create, update: if request.resource.data.keys().hasOnly(['campusId', 'impactFamilyId', 'name', 'phone', 'gender', 'age', 'neighborhood', 'since', 'noContact'])
+        && (isAdminOf(request.resource.data.campusId)
+          || (canSeeSoul(soulAfter()) && soulAfter().campusId == request.resource.data.campusId
+              && soulAfter().impactFamilyId == request.resource.data.impactFamilyId));
+      allow delete: if (resource != null && isAdminOf(resource.data.campusId)) || canSeeSoul(soulNow());
+    }
+
+    // ---------- Rapport de chaque rencontre de FI, rempli et validé par le pilote ou le copilote ----------
+    match /impactReports/{id} {
+      allow get: if active() && resource == null;
+      allow read: if isAdminOf(resource.data.campusId) || pilotOf(resource.data.campusId, resource.data.impactFamilyId);
+      allow create, update: if id == request.resource.data.date + '_' + request.resource.data.impactFamilyId
+        && (resource == null || unchanged('campusId'))
+        && (isAdminOf(request.resource.data.campusId) || pilotOf(request.resource.data.campusId, request.resource.data.impactFamilyId));
       allow delete: if isAdminOf(resource.data.campusId);
     }
 
@@ -226,7 +258,11 @@ service cloud.firestore {
             && unchanged('makerId') && unchanged('familyId'))
         // Faiseur : corriger une âme qu'il vient d'enregistrer, le jour même.
         || (isMaker() && resource.data.createdBy == request.auth.uid && resource.data.makersUntil > request.time
-            && unchanged('makerId') && unchanged('familyId') && unchanged('makersUntil'))));
+            && unchanged('makerId') && unchanged('familyId') && unchanged('makersUntil'))
+        // Pilote ou copilote : seulement la présence de l'âme aux rencontres de sa FI, une rencontre à la fois.
+        || (pilotOf(resource.data.campusId, resource.data.get('impactFamilyId', null))
+            && onlyChanges(['impactLog', 'updatedAt', 'updatedBy'])
+            && request.resource.data.impactLog.diff(resource.data.get('impactLog', {})).affectedKeys().size() <= 1)));
       allow delete: if isAdminOf(resource.data.campusId);
 
       match /notes/{noteId} {

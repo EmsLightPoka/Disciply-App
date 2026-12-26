@@ -10,9 +10,10 @@ import { FOLLOW_LABEL, FOLLOW_ORDER, STATUS_LABEL, followOf, sortSouls, type Sou
 import { Avatar, Dots, Loading, Sheet, Top, frError, usePager, useToast } from "../../components/ui";
 import { IDownload, IPlus, ISearch } from "../../components/Icons";
 import { downloadCsv, stamp } from "../../lib/export";
+import { participation } from "../../lib/impact";
 import ImportSouls from "./ImportSouls";
 
-type F = "all" | "torecall" | "alert" | "nomaker" | "nc" | "na" | "bapteme" | "done";
+type F = "all" | "torecall" | "alert" | "nomaker" | "nc" | "na" | "bapteme" | "done" | "nofi" | "fiabs";
 
 /** Candidate au baptême : étape « Baptême » pas encore validée mais l'étape juste avant l'est (ou c'est la première). */
 function toBaptize(s: Soul, steps: { id: string }[]): boolean {
@@ -53,6 +54,8 @@ export default function SoulsList() {
   if (f === "na") list = list.filter(s => s.status === "NA");
   if (f === "bapteme") list = list.filter(s => toBaptize(s, settings.steps));
   if (f === "done") list = list.filter(s => stepCount(s, settings) === settings.steps.length);
+  if (f === "nofi") list = list.filter(s => !s.impactFamilyId);
+  if (f === "fiabs") list = list.filter(s => participation(s)[0]?.[1].p === false);
   if (fam) list = list.filter(s => s.familyId === fam);
   if (maker) list = list.filter(s => s.makerId === maker);
   if (follow) list = list.filter(s => followOf(s) === follow);
@@ -75,18 +78,20 @@ export default function SoulsList() {
     finally { setBusy(false); }
   }
 
-  const FL: [F, string][] = [["all", "Toutes"], ["torecall", "À rappeler"], ["alert", "En alerte"], ...(role !== "maker" ? [["nomaker", "Sans faiseur"]] as [F, string][] : []), ["nc", "Nouveaux convertis"], ["na", "Nouveaux arrivants"], ["bapteme", "À baptiser"], ["done", "Toutes les étapes"]];
+  const FL: [F, string][] = [["all", "Toutes"], ["torecall", "À rappeler"], ["alert", "En alerte"], ...(role !== "maker" ? [["nomaker", "Sans faiseur"]] as [F, string][] : []), ["nofi", "Sans famille d'impact"], ["fiabs", "Absentes en famille d'impact"], ["nc", "Nouveaux convertis"], ["na", "Nouveaux arrivants"], ["bapteme", "À baptiser"], ["done", "Toutes les étapes"]];
   const makers = workers.filter(w => w.role === "maker" && (!fam || w.familyId === fam));
 
+  /** Présences sur les 4 dernières rencontres notées. */
+  const fiRate = (s: Parameters<typeof participation>[0]) => { const l = participation(s).slice(0, 4); return l.length ? `${l.filter(([, e]) => e.p).length} sur ${l.length}` : ""; };
   const exportCsv = () => {
     const impName = (id?: string | null) => impact.find(f => f.id === id)?.name ?? "";
-    const header = ["Nom", "Téléphone", "Sexe", "Âge", "Tranche d'âge", "Quartier", "Statut", "Suivi", "Famille", "Faiseur", "Étapes validées", "Étapes (détail)", "Famille d'impact", "Date d'arrivée", "Dernière invitation", "Ne plus contacter"];
+    const header = ["Nom", "Téléphone", "Sexe", "Âge", "Tranche d'âge", "Quartier", "Statut", "Suivi", "Famille", "Faiseur", "Étapes validées", "Étapes (détail)", "Famille d'impact", "Présences aux rencontres", "Date d'arrivée", "Dernière invitation", "Ne plus contacter"];
     const rows = list.map(s => [
       s.name, formatPhone(s.phone), s.gender === "F" ? "Femme" : "Homme", s.age ?? "", ageBand(s.age) ?? "", s.neighborhood,
       STATUS_LABEL[s.status], FOLLOW_LABEL[followOf(s)], familyName(s.familyId), workerName(s.makerId),
       `${stepCount(s, settings)}/${settings.steps.length}`,
       settings.steps.filter(st => s.steps?.[st.id]).map(st => st.label).join(", "),
-      impName(s.impactFamilyId), s.arrivalDate, s.lastInvite ?? "", s.noContact ? "oui" : "non"
+      impName(s.impactFamilyId), fiRate(s), s.arrivalDate, s.lastInvite ?? "", s.noContact ? "oui" : "non"
     ]);
     downloadCsv(`disciply-ames-${stamp()}`, [header, ...rows]);
   };
@@ -136,6 +141,7 @@ export default function SoulsList() {
                   <span className={"chip " + s.status.toLowerCase()} title={STATUS_LABEL[s.status]}>{STATUS_LABEL[s.status]}</span>
                   <span className={"chip" + (followOf(s) === "todo" ? " warn" : followOf(s) === "integrated" ? " ok" : "")}>{FOLLOW_LABEL[followOf(s)]}</span>
                   {k >= settings.absenceThreshold && <span className="chip warn">{k} absences</span>}
+                  {fiRate(s) && <span className={"chip " + (participation(s)[0][1].p ? "ok" : "warn")} title="Présence aux dernières rencontres de famille d'impact">FI {fiRate(s)}</span>}
                   {role !== "maker" && <span>{workerName(s.makerId)}</span>}
                   {isCampusAdmin(role) && <span>· {familyName(s.familyId)}</span>}
                 </div>

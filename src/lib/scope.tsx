@@ -23,6 +23,7 @@ interface Scope {
   openServices: ServiceSlot[];
   notifications: Notification[];
   impact: ImpactFamily[];
+  impactLoading: boolean;
 }
 const Ctx = createContext<Scope | null>(null);
 
@@ -32,23 +33,25 @@ export function ScopeProvider({ children }: { children: ReactNode }) {
   const role = profile?.role;
   const fam = profile?.familyId ?? "";
   const camp = campusId ?? "";
+  // Un pilote sans autre rôle ne lit aucune fiche d'âme : seulement sa famille d'impact.
+  const pilot = role === "pilot";
   const since = addDays(currentSunday(), -7 * 26);
   // Borne un peu dans le futur : la règle exige makersUntil > heure du serveur, la requête doit le garantir.
   // Arrondie à 10 minutes pour ne pas relancer la requête en boucle.
   const bound = Math.ceil(Date.now() / 600_000) * 600_000 + 300_000;
 
   const admin = isCampusAdmin(role), leader = isLeader(role), maker = role === "maker";
-  const souls = useQuery<Soul>(!camp ? null
+  const souls = useQuery<Soul>(!camp || pilot ? null
     : admin ? query(collection(db, "souls"), where("campusId", "==", camp))
     : leader ? query(collection(db, "souls"), where("campusId", "==", camp), where("familyId", "==", fam))
     : query(collection(db, "souls"), where("campusId", "==", camp), where("makerId", "==", uid)), [role, uid, fam, camp]);
   // Faiseur : les âmes qu'il a enregistrées aujourd'hui (visibles jusqu'à la fin du jour du culte).
   const created = useQuery<Soul>(maker && camp ? query(collection(db, "souls"), where("campusId", "==", camp), where("createdBy", "==", uid), where("makersUntil", ">", Timestamp.fromMillis(bound))) : null, [role, uid, camp, bound]);
-  const att = useQuery<Attendance>(!camp ? null
+  const att = useQuery<Attendance>(!camp || pilot ? null
     : admin ? query(collection(db, "attendances"), where("campusId", "==", camp), where("date", ">=", since))
     : leader ? query(collection(db, "attendances"), where("campusId", "==", camp), where("familyId", "==", fam), where("date", ">=", since))
     : query(collection(db, "attendances"), where("campusId", "==", camp), where("makerId", "==", uid), where("date", ">=", since)), [role, uid, fam, camp, since]);
-  const workers = useQuery<UserProfile>(!camp ? null
+  const workers = useQuery<UserProfile>(!camp || pilot ? null
     : admin ? query(collection(db, "users"), where("campusId", "==", camp))
     : query(collection(db, "users"), where("campusId", "==", camp), where("familyId", "==", fam)), [role, fam, camp]);
   const services = useQuery<ServiceSlot>(camp ? query(collection(db, "services"), where("campusId", "==", camp), where("date", ">=", addDays(currentSunday(), -84))) : null, [camp]);
@@ -77,9 +80,10 @@ export function ScopeProvider({ children }: { children: ReactNode }) {
       services: [...services.data].sort((a, b) => (a.date + a.slot).localeCompare(b.date + b.slot)),
       openServices: open,
       impact: [...impact.data].sort((a, b) => a.name.localeCompare(b.name, "fr")),
+      impactLoading: impact.loading,
       notifications: [...notifs.data].sort((a, b) => (b.createdAt?.toMillis() ?? now) - (a.createdAt?.toMillis() ?? now))
     };
-  }, [souls.data, souls.loading, created.data, att.data, workers.data, services.data, notifs.data, impact.data, uid, fam, maker, profile?.name]);
+  }, [souls.data, souls.loading, created.data, att.data, workers.data, services.data, notifs.data, impact.data, impact.loading, uid, fam, maker, profile?.name]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

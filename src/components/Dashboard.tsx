@@ -1,6 +1,6 @@
 import { shareText } from "./ui";
 
-export interface DashData { souls: number; present: number; absent: number; pending: number; notPointed: number; withFi?: number; answered?: number; contacted?: number; reports?: number; makers?: number; newSouls?: number }
+export interface DashData { souls: number; present: number; absent: number; pending: number; notPointed: number; withFi?: number; fiPresent?: number; fiAbsent?: number; answered?: number; contacted?: number; reports?: number; makers?: number; newSouls?: number }
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
@@ -16,6 +16,7 @@ export default function Dashboard({ d }: { d: DashData }) {
   const gauges = [
     { l: "Présence du dimanche", v: pct(d.present, pointed), sub: `${d.present} sur ${pointed} pointées` },
     ...(d.withFi != null ? [{ l: "En famille d'impact", v: pct(d.withFi, d.souls), sub: `${d.withFi} sur ${d.souls} âmes` }] : []),
+    ...(d.fiPresent != null && d.fiPresent + (d.fiAbsent ?? 0) > 0 ? [{ l: "Présence en famille d'impact", v: pct(d.fiPresent, d.fiPresent + (d.fiAbsent ?? 0)), sub: `${d.fiPresent} sur ${d.fiPresent + (d.fiAbsent ?? 0)} notées` }] : []),
     ...(d.contacted != null ? [{ l: "Ont répondu aux appels", v: pct(d.answered ?? 0, d.contacted), sub: `${d.answered ?? 0} sur ${d.contacted} contactées` }] : []),
     ...(d.makers ? [{ l: "Rapports reçus", v: pct(d.reports ?? 0, d.makers), sub: `${d.reports ?? 0} sur ${d.makers} faiseurs` }] : [])
   ];

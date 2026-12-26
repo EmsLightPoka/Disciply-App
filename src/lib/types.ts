@@ -1,13 +1,14 @@
 import type { Timestamp } from "firebase/firestore";
 
-export type Role = "master" | "pastor" | "admin" | "shepherd" | "assistant" | "maker";
+export type Role = "master" | "pastor" | "admin" | "shepherd" | "assistant" | "maker" | "pilot";
 export const ROLE_LABEL: Record<Role, string> = {
   master: "Super admin",
   pastor: "Pasteur principal",
   admin: "Leader du campus",
   shepherd: "Berger de famille (BG)",
   assistant: "Assistant berger",
-  maker: "Faiseur de disciples"
+  maker: "Faiseur de disciples",
+  pilot: "Pilote de famille d'impact"
 };
 /** Berger ou assistant : gèrent la famille. */
 export const isLeader = (r?: Role) => r === "shepherd" || r === "assistant";
@@ -34,6 +35,8 @@ export interface UserProfile {
   /** Vignette de la photo de profil (JPEG en data URL). La grande photo est dans photos/{uid}. */
   photo?: string | null;
   inviteId?: string;
+  /** Famille d'impact que cette personne pilote ou copilote (possible avec tous les rôles). */
+  impactFamilyId?: string | null;
   createdAt?: Timestamp;
 }
 
@@ -75,6 +78,8 @@ export interface Settings {
   inviteCard?: InviteCard;
   /** Message au pilote et à l'hôte d'une famille d'impact. Mots : {pilote} {ame} {telephone} {quartier} {age} {jour} {fi}. */
   impactMessage?: string;
+  /** Message à l'âme avec le contact de son pilote. Mots : {prenom} {fi} {jour} {contacts} {adresse} {eglise}. */
+  impactSoulMessage?: string;
   /** Prochaines sessions de baptême (dates AAAA-MM-JJ), pour préparer les candidats. */
   baptismDates?: string[];
 }
@@ -203,8 +208,14 @@ export interface Soul {
   /** Moments de vie (naissance, mariage, deuil, maladie…), pour prendre des nouvelles. */
   lifeEvents?: LifeEvent[];
   impactFamilyId?: string | null;
-  /** Pilote et hôte de la FI prévenus (date). */
+  /** Rattachée à sa famille d'impact depuis (AAAA-MM-JJ). */
+  impactSince?: string | null;
+  /** Présence aux rencontres de famille d'impact : date de la rencontre -> présence, notée par le pilote. */
+  impactLog?: Record<string, ImpactEntry>;
+  /** Pilote, copilote ou hôte de la FI prévenus (date). */
   impactNotifiedAt?: string;
+  /** Contact du pilote envoyé à l'âme (date). */
+  impactContactSentAt?: string;
   /** Dernier contact du faiseur : l'âme a répondu ou pas encore. */
   lastContact?: { at: string; answered: boolean; willCome?: boolean | null; text?: string; by: string; byName?: string } | null;
   /** Dernière invitation au culte envoyée (date). */
@@ -233,10 +244,43 @@ export interface ImpactFamily {
   address?: string;
   pilotName: string;
   pilotPhone: string;
+  copilotName?: string;
+  copilotPhone?: string;
   hostName: string;
   hostPhone: string;
 }
 export const IMPACT_LABEL = { FI: "Famille d'impact · jeudi", FIJ: "Famille d'impact jeunes · mardi" } as const;
+
+/** p : présente, r : raison de l'absence, fi : famille d'impact où elle a été notée. */
+export interface ImpactEntry { p: boolean; r?: string | null; fi: string; }
+
+/** Ce que le pilote voit d'une âme : de quoi l'appeler et l'accueillir, sans sa fiche de suivi. */
+export interface ImpactMember {
+  id: string; // identifiant de l'âme
+  campusId: string;
+  impactFamilyId: string;
+  name: string;
+  phone: string;
+  gender: "F" | "H";
+  age: number | null;
+  neighborhood: string;
+  since: string;
+  noContact: boolean;
+}
+
+/** Rapport d'une rencontre de famille d'impact. */
+export interface ImpactReport {
+  id: string; // date_famille
+  campusId: string;
+  impactFamilyId: string;
+  date: string;
+  entries?: Record<string, { name: string; present: boolean; reason?: string | null }>;
+  /** Faux si la rencontre n'a pas eu lieu. */
+  held?: boolean;
+  comment?: string;
+  validatedAt?: Timestamp;
+  validatedByName?: string;
+}
 
 export interface Attendance {
   id: string;
@@ -271,6 +315,8 @@ export interface Invitation {
   gender?: "F" | "H";
   familyId: string | null;
   familyName?: string;
+  impactFamilyId?: string | null;
+  impactFamilyName?: string;
   createdBy: string;
   createdByName: string;
   createdAt?: Timestamp;
@@ -299,6 +345,7 @@ export const DEFAULT_SETTINGS: Settings = {
   formations: ["Académie 101", "Académie 201", "Académie 301", "PCNC"],
   inviteMessage: "Bonjour {prenom} ! Tu es invité(e) au culte de {jour} à {heure}, {lieu}. On sera très heureux de te voir. Que Dieu te bénisse. {faiseur}, {eglise}",
   impactMessage: "Bonjour {pilote}, une nouvelle âme est rattachée à votre famille d'impact {fi} : {ame}, {age}, quartier {quartier}, tél. {telephone}. Merci de l'appeler avant {jour} pour l'inviter. Que Dieu vous bénisse.",
+  impactSoulMessage: "Bonjour {prenom}, ta famille d'impact est {fi} : on se retrouve chaque {jour}{adresse}. {contacts}. N'hésite pas à appeler, tu es attendu(e) ! Que Dieu te bénisse. {eglise}",
   inviteCard: { title: "Tu es invité(e) !", subtitle: "Culte du dimanche", time: "8 h, 10 h 30 et 13 h", place: "Impact Centre Chrétien", verse: "« Venez à moi, vous tous qui êtes fatigués » Matthieu 11.28", color1: "#3F025D", color2: "#2A0140", accent: "#FE9B02" },
   difficulties: ["Problème de santé", "Difficulté financière", "Problème familial", "Doute spirituel", "Opposition de l'entourage", "Éloignement géographique", "Autre"]
 };

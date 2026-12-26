@@ -8,6 +8,7 @@ import { waLink } from "../../lib/invite";
 import { logContact } from "../../lib/api";
 import { Avatar, Dots, Loading, Top, frError, useToast } from "../../components/ui";
 import { ICal, IChat, IPhone, IPlus } from "../../components/Icons";
+import PilotReminder from "../../components/PilotReminder";
 import { StatTiles, useMyFamilyStats } from "../../components/FamilyView";
 
 export default function Today() {
@@ -56,6 +57,9 @@ export default function Today() {
         <span className="small">Un message WhatsApp ou SMS, avec le billet d'invitation en image.</span>
         <Link to="/invitations" className="btn grad" style={{ alignSelf: "flex-start" }}>Envoyer les invitations</Link>
       </div> : <Link to="/invitations" className="row" style={{ marginTop: 12 }}><span className="main-col"><div className="name">Invitations au culte</div><div className="meta">À envoyer chaque samedi matin</div></span><span aria-hidden="true">›</span></Link>}
+
+      <PilotReminder />
+      <Link to="/familles-impact" className="row" style={{ marginTop: 12 }}><span className="main-col"><div className="name">Familles d'impact</div><div className="meta">{active.filter(s => s.impactFamilyId).length} de tes {active.length} âmes rattachées</div></span><span aria-hidden="true">›</span></Link>
 
       {toConfirm.length > 0 && <>
         <div className="eyebrow">📞 Confirmer les présences {isSunday ? "" : "avant le culte"}</div>
@@ -152,7 +156,7 @@ export default function Today() {
         <div className="eyebrow">{lastSunday === today() ? "Absents aujourd'hui" : "Absents dimanche dernier"}</div>
         <div className="list">{absentLast.map(s => (
           <Link className="row" key={s.id} to={`/ames/${s.id}`}><Avatar name={s.name} />
-            <span className="main-col"><div className="name">{s.name}</div><div className="meta">{attendance.get(s.id)?.get(lastSunday)?.reason ?? "Motif non indiqué"}</div></span></Link>))}
+            <span className="main-col"><div className="name">{s.name}</div><div className="meta">{attendance.get(s.id)?.get(lastSunday)?.reason ?? "Raison à préciser"}</div></span></Link>))}
         </div>
       </>}
 

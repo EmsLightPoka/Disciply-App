@@ -6,9 +6,8 @@ import { useDocument, useQuery } from "../../lib/hooks";
 import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import type { Note, Soul } from "../../lib/types";
-import { addNote, cancelStep, deleteSoulLogged, establishSoul, exitSoul, logContact, setFollow, markImpactNotified, reinstateSoul, reportDifficulty, resolveDifficulty, setFormation, setNoContact, transferSoul, transferSoulCampus, updateSoul, validateStep } from "../../lib/api";
-import { fill, waLink } from "../../lib/invite";
-import { DEFAULT_SETTINGS, isGlobal, type Family } from "../../lib/types";
+import { addNote, cancelStep, deleteSoulLogged, establishSoul, exitSoul, logContact, setFollow, reinstateSoul, reportDifficulty, resolveDifficulty, setFormation, setNoContact, transferSoul, transferSoulCampus, updateSoul, validateStep } from "../../lib/api";
+import { isGlobal, type Family } from "../../lib/types";
 import { getDocs, where } from "firebase/firestore";
 import { isCampusAdmin, isLeader } from "../../lib/types";
 import AssignSheet from "../../components/AssignSheet";
@@ -17,12 +16,13 @@ import { SoulGroup } from "../../components/FamilyGroup";
 import { fullDate, lastSundays, shortDate, today } from "../../lib/dates";
 import { FOLLOW_LABEL, FOLLOW_ORDER, LIFE_LABEL, STATUS_LABEL, bestPresenceRun, followOf, isRegularity, stepChoices, stepText, ageBand, dayMonth, daysUntilBirthday, formatPhone, stepCount, telHref, waHref } from "../../lib/souls";
 import type { LifeEventKind } from "../../lib/types";
+import { waLink } from "../../lib/invite";
 import { downloadCsv, stamp } from "../../lib/export";
 import { Avatar, Loading, Sheet, Top, frError, useToast } from "../../components/ui";
 import { IChat, IPhone, IPlus } from "../../components/Icons";
 import SoulForm from "./SoulForm";
-import { suggestImpact } from "../../lib/impact";
-import { IMPACT_LABEL } from "../../lib/types";
+import ImpactCard, { useMemberSync } from "../../components/ImpactCard";
+import { participation } from "../../lib/impact";
 
 type Modal = null | { kind: "step"; stepId: string } | { kind: "cancel"; stepId: string } | { kind: "note" } | { kind: "edit" }
   | { kind: "more" } | { kind: "assign" } | { kind: "transfer" } | { kind: "exit" } | { kind: "delete" } | { kind: "difficulty" } | { kind: "formation"; name: string }
@@ -37,6 +37,7 @@ export default function SoulDetail() {
   const { attendance, pending: pendingMap, streak, workerName, workers, impact } = useScope();
   const soulQ = useDocument<Soul>(doc(db, "souls", id), [id]);
   const notesQ = useQuery<Note>(query(collection(db, "souls", id, "notes"), orderBy("createdAt", "desc")), [id]);
+  useMemberSync(soulQ.data);
   const [modal, setModal] = useState<Modal>(null);
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState("");
@@ -105,6 +106,9 @@ export default function SoulDetail() {
         const a = att?.get(d); const e = !a && pendingMap.get(soul.id)?.has(d);
         return [d, a ? (a.present ? "Présent" : `Absent${a.reason ? " · " + a.reason : ""}`) : e ? "En attente" : "—"];
       }),
+      [],
+      ["Famille d'impact", impact.find(f => f.id === soul.impactFamilyId)?.name ?? ""],
+      ...participation(soul).map(([d, e]) => [d, e.p ? "Présent" : `Absent${e.r ? " · " + e.r : ""}`]),
       [],
       ["Notes", "Auteur", "Date"],
       ...notesQ.data.map(n => [n.text, n.authorName, n.createdAt ? n.createdAt.toDate().toISOString().slice(0, 10) : ""])
@@ -272,7 +276,7 @@ export default function SoulDetail() {
       </dl></div>
 
       <div className="eyebrow">Confidentialité</div>
-      <p className="small" style={{ margin: "0 2px 12px" }}>Son numéro, sa photo et ses notes sont réservés au suivi. Y ont accès son faiseur, le berger et l'assistant de sa famille, le leader du campus et le pasteur principal, ainsi que le pilote ou l'hôte de sa famille d'impact pour l'y accueillir. Garde ces informations pour le suivi et ne les partage pas en dehors.</p>
+      <p className="small" style={{ margin: "0 2px 12px" }}>Son numéro, sa photo et ses notes sont réservés au suivi. Y ont accès son faiseur, le berger et l'assistant de sa famille, le leader du campus et le pasteur principal. Le pilote de sa famille d'impact voit seulement son nom, son contact, son quartier et son âge, pour l'accueillir. Garde ces informations pour le suivi et ne les partage pas en dehors.</p>
 
       {s.history && s.history.length > 0 && <>
         <div className="eyebrow">Historique</div>
@@ -396,54 +400,6 @@ export default function SoulDetail() {
     </div>
   );
 }
-
-/** Famille d'impact de l'âme : la plus proche de son quartier, avec les contacts du pilote et de l'hôte. */
-function ImpactCard({ s }: { s: Soul }) {
-  const { profile, settings } = useSession();
-  const { impact } = useScope();
-  const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const fi = impact.find(f => f.id === s.impactFamilyId);
-  const sugg = suggestImpact(s, impact);
-  const best = sugg[0]?.near ? sugg[0].f : null;
-  const choose = (id: string | null) => updateSoul(profile!.id, s.id, { impactFamilyId: id }).then(() => { toast(id ? "Famille d'impact attribuée" : "Famille d'impact retirée"); setOpen(false); }).catch(e => toast(frError(e)));
-  if (!impact.length && !fi) return null;
-  const fiMsg = (who: string) => fill(settings.impactMessage ?? DEFAULT_SETTINGS.impactMessage!, {
-    pilote: who.split(" ")[0] || "", ame: s.name, telephone: s.phone || "non renseigné", quartier: s.neighborhood || "non renseigné",
-    age: s.age != null ? `${s.age} ans` : "âge non renseigné", jour: fi?.kind === "FIJ" ? "mardi" : "jeudi", fi: fi?.name ?? "" });
-  return <>
-    <div className="eyebrow">Famille d'impact</div>
-    {fi ? <div className="card">
-      <div className="serve"><b>{fi.name}</b><span className="chip">{IMPACT_LABEL[fi.kind]}</span></div>
-      <p className="small" style={{ margin: "6px 0" }}>{fi.quartiers.join(", ")}{fi.address ? ` · ${fi.address}` : ""}</p>
-      {[["Pilote", fi.pilotName, fi.pilotPhone], ["Hôte", fi.hostName, fi.hostPhone]].map(([l, n, p]) => (
-        <div className="row" key={l} style={{ padding: "8px 0", border: 0, background: "none", boxShadow: "none" }}>
-          <span className="main-col"><div className="name">{n || "—"}</div><div className="meta">{l}{p ? ` · ${p}` : ""}</div></span>
-          {p && <a className="iconbtn call" href={telHref(p)} aria-label={`Appeler ${l.toLowerCase()}`}><IPhone /></a>}
-          {p && <a className="iconbtn" href={waHref(p)} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${l.toLowerCase()}`}><IChat /></a>}
-        </div>))}
-      {!s.noContact && <div className="btnrow">
-        {[["pilote", fi.pilotName, fi.pilotPhone], ["hôte", fi.hostName, fi.hostPhone]].filter(x => x[2]).map(([l, n, p]) => (
-          <a key={l} className="btn primary sm" href={waLink(p, fiMsg(n))} target="_blank" rel="noreferrer" onClick={() => markImpactNotified(profile!.id, s.id, fi.name).catch(() => {})}><IChat />Prévenir {l === "pilote" ? "le pilote" : "l'hôte"}</a>))}
-      </div>}
-      <p className="small" style={{ margin: "6px 0 0" }}>{s.impactNotifiedAt ? `Pilote et hôte prévenus le ${shortDate(s.impactNotifiedAt)}.` : `Préviens le pilote et l'hôte pour qu'ils appellent ${s.name.split(" ")[0]} avant ${fi.kind === "FIJ" ? "mardi" : "jeudi"}.`}</p>
-      <div className="btnrow"><button className="btn ghost sm" onClick={() => setOpen(true)}>Changer</button></div>
-    </div> : <div className="card">
-      <p style={{ margin: "0 0 10px" }}>{best ? <>La plus proche de {s.neighborhood} : <b>{best.name}</b> ({IMPACT_LABEL[best.kind]}).</> : s.neighborhood ? `Aucune famille d'impact ne couvre encore le quartier ${s.neighborhood}.` : "Indique le quartier de l'âme pour trouver la famille d'impact la plus proche."}</p>
-      <div className="btnrow" style={{ marginTop: 0 }}>{best && <button className="btn primary sm" onClick={() => choose(best.id)}>Attribuer {best.name}</button>}<button className="btn ghost sm" onClick={() => setOpen(true)}>Choisir</button></div>
-    </div>}
-    {open && <Sheet title="Choisir une famille d'impact" onClose={() => setOpen(false)}>
-      <p className="small" style={{ marginTop: 0 }}>{s.age != null ? `${s.age} ans${s.age < 25 ? " : les familles d'impact jeunes (mardi) sont proposées en premier." : "."}` : "Âge non renseigné : indique-le dans Informations, Modifier."}</p>
-      <div className="list">{sugg.map(({ f, near }) => (
-        <button key={f.id} className="row" onClick={() => choose(f.id)} aria-pressed={f.id === s.impactFamilyId}>
-          <span className="main-col"><div className="name">{f.name}{f.id === s.impactFamilyId ? " · actuelle" : ""}</div><div className="meta">{IMPACT_LABEL[f.kind]} · {f.quartiers.join(", ")}</div></span>
-          {near >= 2 && <span className="chip ok">Proche</span>}
-        </button>))}</div>
-      {s.impactFamilyId && <div className="btnrow"><button className="btn ghost" onClick={() => choose(null)}>Retirer la famille d'impact</button></div>}
-    </Sheet>}
-  </>;
-}
-
 
 /** Super admin ou pasteur principal : transfert vers un autre campus, avec tout l'historique (fiche, notes, présences). */
 function CampusTransfer({ s, onClose }: { s: Soul; onClose: () => void }) {

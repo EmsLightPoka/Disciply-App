@@ -1,3 +1,5 @@
+import { impactWeek, lastMeetings, memberCard, participation, reportState, sameCard } from "../../src/lib/meetings";
+import type { Soul } from "../../src/lib/types";
 import { clampCrop, cropRect } from "../../src/lib/photo";
 import { describe, it, expect } from "vitest";
 import { groupLink, nationalPhone, samePhone, phoneError, formatPhone, daysUntilBirthday, lifeToMark } from "../../src/lib/souls";
@@ -111,5 +113,44 @@ describe("recadrage de la photo de profil", () => {
       expect(r.sx + r.size).toBeLessThanOrEqual(w + 1e-6);
       expect(r.sy + r.size).toBeLessThanOrEqual(h + 1e-6);
     }
+  });
+});
+
+describe("rencontres des familles d'impact", () => {
+  it("FI le jeudi, FI jeunes le mardi, celle du jour comprise", () => {
+    const sat = new Date(2026, 11, 26);
+    expect(lastMeetings("FI", 2, sat)).toEqual(["2026-12-24", "2026-12-17"]);
+    expect(lastMeetings("FIJ", 2, sat)).toEqual(["2026-12-22", "2026-12-15"]);
+    expect(lastMeetings("FI", 1, new Date(2026, 11, 24))).toEqual(["2026-12-24"]);
+    expect(lastMeetings("FI", 1, new Date(2026, 11, 23))).toEqual(["2026-12-17"]);
+  });
+  it("rapport à valider le lendemain, en retard ensuite", () => {
+    expect(reportState(null, "2026-12-24", "2026-12-24")).toBe("open");
+    expect(reportState(null, "2026-12-24", "2026-12-25")).toBe("due");
+    expect(reportState(null, "2026-12-24", "2026-12-26")).toBe("late");
+    expect(reportState({ validatedAt: {} as never }, "2026-12-24", "2026-12-30")).toBe("done");
+  });
+  const soul = { name: "Grâce", phone: "1", gender: "F", campusId: "y", impactFamilyId: "f", arrivalDate: "2026-12-01", state: "active", neighborhood: "Bastos",
+    impactLog: { "2026-12-17": { p: true, fi: "f" }, "2026-12-24": { p: false, r: "Malade", fi: "f" } } } as unknown as Soul;
+  it("compte la semaine qui finit le dimanche, avec les raisons", () => {
+    expect(impactWeek([soul], "2026-12-27")).toEqual({ present: 0, absent: [{ name: "Grâce", reason: "Malade" }] });
+    expect(impactWeek([soul], "2026-12-20")).toEqual({ present: 1, absent: [] });
+    expect(participation(soul)[0][0]).toBe("2026-12-24");
+  });
+  it("carte du pilote : pas de numéro si l'âme ne veut plus être contactée, rien si elle est sortie", () => {
+    const c = memberCard(soul)!;
+    expect(c.phone).toBe("1");
+    expect(sameCard(c, { id: "x", ...c })).toBe(true);
+    expect(memberCard({ ...soul, noContact: { at: "", by: "" } })!.phone).toBe("");
+    expect(memberCard({ ...soul, state: "exited" })).toBeNull();
+  });
+});
+
+describe("raison d'absence", () => {
+  it("un motif vide ou générique ne compte pas comme une raison", async () => {
+    const { givenReason } = await import("../../src/lib/souls");
+    for (const r of [null, "", "  ", "Autre raison", "Motif non indiqué", "raison non indiquée"]) expect(givenReason(r)).toBeNull();
+    expect(givenReason(" Malade ")).toBe("Malade");
+    expect(givenReason("Autre culte")).toBe("Autre culte");
   });
 });

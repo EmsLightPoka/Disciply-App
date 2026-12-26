@@ -1,5 +1,7 @@
 import type { Attendance, MakerReport, Soul, UserProfile } from "./types";
 import { addDays, fullDate } from "./dates";
+import { givenReason } from "./souls";
+import { impactWeek } from "./impact";
 
 export interface Counts { souls: number; present: number; absent: number; pending: number; notPointed: number }
 
@@ -12,6 +14,11 @@ export function countWeek(list: Soul[], week: string, attendance: Map<string, Ma
     else if (pending.get(s.id)?.has(week)) pend++;
   }
   return { souls: list.length, present, absent, pending: pend, notPointed: list.length - present - absent - pend };
+}
+
+/** Les absences d'un dimanche avec leur raison (null si elle n'a pas été donnée). */
+export function absencesOf(list: Soul[], week: string, attendance: Map<string, Map<string, Attendance>>) {
+  return list.flatMap(s => { const a = attendance.get(s.id)?.get(week); return a && !a.present ? [{ soul: s, reason: givenReason(a.reason) }] : []; });
 }
 
 /** Appels et messages de la semaine (du lundi au samedi suivant le dimanche, complément du jeudi compris). */
@@ -38,6 +45,7 @@ export function buildFamilyReport(o: {
   const { week, active, attendance, pending } = o;
   const total = countWeek(active, week, attendance, pending);
   const ct = contactsOf(active, week);
+  const fiw = impactWeek(active, week);
   const withFi = active.filter(s => s.impactFamilyId).length;
   const newSouls = o.souls.filter(s => s.arrivalDate >= addDays(week, -6) && s.arrivalDate <= week).length;
   const got = new Map(o.reports.map(r => [r.makerId, r]));
@@ -51,8 +59,11 @@ export function buildFamilyReport(o: {
     "*1. Chiffres*",
     `Âmes en suivi : ${total.souls}`,
     `Dimanche : ${line(total)}`,
+    ...absencesOf(active, week, attendance).map(a => `• ${a.soul.name} : absente au culte · ${a.reason ?? "raison à préciser"}`),
     `Nouvelles âmes reçues : ${newSouls}`,
     `Rattachées à une famille d'impact : ${withFi} sur ${total.souls}`,
+    `Rencontres de famille d'impact : ${fiw.present} présences · ${fiw.absent.length} absences`,
+    ...fiw.absent.map(a => `• ${a.name} : absente en famille d'impact · ${a.reason}`),
     `Appels et messages : ${ct.answered.length} ont répondu · ${ct.waiting.length} pas encore`,
     `Présence confirmée : ${ct.coming.length} viennent · ${ct.notComing.length} ne viennent pas`,
     `Rapports reçus : ${o.reports.length} sur ${o.makers.length} faiseurs`, "",
@@ -63,5 +74,5 @@ export function buildFamilyReport(o: {
     "*5. Formations*", ...(forms.length ? forms : ["Aucune formation en cours"]),
     ...(o.comment ? ["", "*6. Mot du berger*", o.comment] : [])
   ].join("\n");
-  return { text, totals: { ...total, newSouls, reports: o.reports.length, makers: o.makers.length, withFi, answered: ct.answered.length, contacted: ct.answered.length + ct.waiting.length } };
+  return { text, totals: { ...total, newSouls, reports: o.reports.length, makers: o.makers.length, withFi, fiPresent: fiw.present, fiAbsent: fiw.absent.length, answered: ct.answered.length, contacted: ct.answered.length + ct.waiting.length } };
 }
