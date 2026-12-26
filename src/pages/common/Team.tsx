@@ -5,7 +5,7 @@ import { db } from "../../lib/firebase";
 import { useQuery } from "../../lib/hooks";
 import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
-import { createAccountNow, createInvitation, inviteLink, soulBecameMaker, updateUser } from "../../lib/api";
+import { createAccountNow, createInvitation, inviteLink, reassignSouls, soulBecameMaker, updateUser } from "../../lib/api";
 import { waLink } from "../../lib/invite";
 import { stepCount } from "../../lib/souls";
 import { ROLE_LABEL, isCampusAdmin, type Invitation, type Role, type Soul, type UserProfile } from "../../lib/types";
@@ -159,6 +159,38 @@ function InviteSheet({ onClose, onCreated, initialRole, fromSoul }: { fromSoul?:
   );
 }
 
+/** Passation : réattribuer en bloc les âmes d'un faiseur qui s'en va. */
+function Passation({ w }: { w: UserProfile }) {
+  const { profile } = useSession();
+  const { workers, active } = useScope();
+  const toast = useToast();
+  const [to, setTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (w.role !== "maker" && w.role !== "assistant") return null;
+  const mine = active.filter(s => s.makerId === w.id);
+  if (mine.length === 0) return null;
+  const targets = workers.filter(x => x.id !== w.id && x.active && (x.role === "maker" || x.role === "assistant") && x.familyId === w.familyId);
+  async function go() {
+    setBusy(true);
+    try {
+      const t = targets.find(x => x.id === to);
+      await reassignSouls(profile!, mine, to || null, t?.name ?? "");
+      toast(to ? `${mine.length} âme${mine.length > 1 ? "s" : ""} confiée${mine.length > 1 ? "s" : ""} à ${t?.name}` : `${mine.length} âme${mine.length > 1 ? "s" : ""} remise${mine.length > 1 ? "s" : ""} dans « À attribuer »`);
+    } catch (e) { toast(frError(e)); } finally { setBusy(false); }
+  }
+  return (
+    <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
+      <div className="eyebrow" style={{ marginTop: 0 }}>Passation</div>
+      <p className="small" style={{ marginTop: 0 }}>{w.name.split(" ")[0]} suit {mine.length} âme{mine.length > 1 ? "s" : ""}. S'il s'en va, confie-les d'un coup à quelqu'un d'autre (sinon elles restent sans faiseur).</p>
+      <div className="field"><label htmlFor="pass-to">Confier à</label><select id="pass-to" value={to} onChange={e => setTo(e.target.value)}>
+        <option value="">À attribuer (sans faiseur)</option>
+        {targets.map(t => <option key={t.id} value={t.id}>{t.name}{t.role === "assistant" ? " (assistant)" : ""}</option>)}
+      </select></div>
+      <button className="btn primary block" disabled={busy} onClick={go}>Réattribuer ses {mine.length} âme{mine.length > 1 ? "s" : ""}</button>
+    </div>
+  );
+}
+
 function PromoteSheet({ w, onClose }: { w: UserProfile; onClose: () => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -174,6 +206,7 @@ function PromoteSheet({ w, onClose }: { w: UserProfile; onClose: () => void }) {
         try { await updateUser(w.id, { role: toAssistant ? "assistant" : "maker" }); toast(toAssistant ? `${w.name} est assistant berger` : `${w.name} est faiseur de disciples`); onClose(); }
         catch (e) { toast(frError(e)); } finally { setBusy(false); }
       }}>{toAssistant ? "Nommer assistant berger" : "Retirer le rôle d'assistant"}</button>
+      <Passation w={w} />
     </Sheet>
   );
 }
@@ -200,10 +233,11 @@ function EditWorker({ w, onClose }: { w: UserProfile; onClose: () => void }) {
       {role !== "admin" && role !== "pastor" && <div className="field"><label htmlFor="e-fam">Famille</label><select id="e-fam" value={familyId} onChange={e => setFamilyId(e.target.value)}>
         <option value="">Choisir…</option>{families.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>}
       <button className="btn primary block" disabled={busy || (role !== "admin" && role !== "pastor" && !familyId)} onClick={() => save({ role, age: age === "" ? null : Number(age), familyId: role === "admin" || role === "pastor" ? null : familyId }, "Compte mis à jour")}>Enregistrer</button>
+      {!self && <Passation w={w} />}
       {!self && <div className="btnrow">
         <button className={"btn " + (w.active ? "danger" : "ghost")} disabled={busy} onClick={() => save({ active: !w.active }, w.active ? "Compte désactivé" : "Compte réactivé")}>{w.active ? "Désactiver le compte" : "Réactiver le compte"}</button>
       </div>}
-      {w.role === "maker" && w.active && <p className="small">Avant de désactiver un faiseur, confie ses âmes à quelqu'un d'autre depuis À attribuer ou leur fiche.</p>}
+      {(w.role === "maker" || w.role === "assistant") && w.active && <p className="small">Avant de désactiver un faiseur, réattribue ses âmes ci-dessus pour n'en oublier aucune.</p>}
     </Sheet>
   );
 }

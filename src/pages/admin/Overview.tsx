@@ -34,6 +34,7 @@ export default function Overview() {
         <button aria-pressed={scope === "all"} onClick={() => setScope("all")}>Toute l'église</button></div>}
       {!list ? <Loading /> : <>
         <Funnel souls={list} settings={settings} />
+        <Retention souls={list} />
         {scope === "all" && <>
           <div className="eyebrow">Par campus</div>
           <Table rows={campuses.map(c => ({ name: c.name, souls: list.filter(s => s.campusId === c.id) }))} />
@@ -87,6 +88,27 @@ function Funnel({ souls, settings }: { souls: Soul[]; settings: Settings }) {
       </div>))}
       {worstDrop > 0 && <p className="small" style={{ margin: "10px 0 0" }}>C'est avant l'étape <b>« {rows[worst].l} »</b> qu'on perd le plus d'âmes ({worstDrop}). C'est là qu'il faut agir en priorité.</p>}
     </div>
+  </>;
+}
+
+/** Fidélité : parmi les âmes reçues il y a un certain temps, combien sont encore dans le suivi. */
+function Retention({ souls }: { souls: Soul[] }) {
+  const now = Date.now();
+  const ageDays = (s: Soul) => s.arrivalDate ? (now - new Date(s.arrivalDate + "T00:00:00").getTime()) / 864e5 : -1;
+  const cohort = (minDays: number) => souls.filter(s => ageDays(s) >= minDays);
+  const kept = (list: Soul[]) => list.filter(s => s.state !== "exited").length;
+  const bars = [
+    { l: "Après 1 mois", c: cohort(30) },
+    { l: "Après 3 mois", c: cohort(90) },
+    { l: "Après 6 mois", c: cohort(180) },
+  ].filter(b => b.c.length > 0);
+  if (bars.length === 0) return null;
+  return <>
+    <div className="eyebrow">Fidélité (âmes encore dans le suivi)</div>
+    <div className="list">{bars.map(({ l, c }) => { const k = kept(c); return (
+      <div className="bar" key={l}><span className="lbl">{l}</span><span className="track"><b style={{ width: `${pct(k, c.length)}%` }} /></span><span className="pct">{pct(k, c.length)} % · {k}/{c.length}</span></div>
+    ); })}</div>
+    <p className="small" style={{ margin: "6px 2px 0" }}>Part des âmes reçues il y a au moins 1, 3 ou 6 mois qui sont encore suivies ou affermies (pas sorties du suivi).</p>
   </>;
 }
 
