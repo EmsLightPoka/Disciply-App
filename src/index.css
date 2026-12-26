@@ -309,3 +309,21 @@ table.t th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; 
 .fr .fd { color: var(--bad); font-weight: 600; font-size: 12px; min-width: 34px; text-align: right; }
 .fr.worst .fl { color: var(--bad); font-weight: 600; }
 @media (max-width: 520px) { .fr { grid-template-columns: 1fr auto auto; } .fr .track { grid-column: 1 / -1; grid-row: 2; } }
+
+/* ---------- Bannière « Installer l'application » ---------- */
+.install { position: fixed; z-index: 9; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; box-shadow: var(--shadow); animation: install-up .32s ease both; }
+.install .ic { width: 44px; height: 44px; border-radius: 14px; background: var(--grad); color: #2A0140; display: grid; place-items: center; flex: none; box-shadow: 0 6px 14px rgba(255,114,3,.28); }
+.install .ic svg { width: 24px; height: 24px; }
+.install .tx { flex: 1; min-width: 0; }
+.install .tx b { font-family: var(--f-display); font-weight: 700; font-size: 14.5px; display: block; }
+.install .tx span { font-size: 12.5px; color: var(--muted); display: block; }
+.install .btn.sm { flex: none; }
+.install .x { border: 0; background: none; color: var(--muted); font-size: 17px; line-height: 1; padding: 6px; flex: none; border-radius: 10px; }
+@keyframes install-up { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (min-width: 900px) { .install { left: auto; right: 20px; bottom: 20px; max-width: 390px; } }
+@media (prefers-reduced-motion: reduce) { .install { animation: none; } }
+
+.install-steps { list-style: none; margin: 4px 0 16px; padding: 0; display: grid; gap: 10px; }
+.install-steps li { display: flex; align-items: center; gap: 12px; }
+.install-steps .n { width: 28px; height: 28px; border-radius: 50%; background: var(--grad); color: #2A0140; display: grid; place-items: center; font-family: var(--f-display); font-weight: 700; font-size: 13px; flex: none; }
+.install-steps li svg { width: 20px; height: 20px; vertical-align: -5px; color: var(--accent); }
