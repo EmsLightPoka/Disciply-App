@@ -25,7 +25,10 @@ export function absencesOf(list: Soul[], week: string, attendance: Map<string, M
 export function contactsOf(list: Soul[], week: string) {
   const from = addDays(week, -6), to = addDays(week, 6);
   const c = list.filter(s => s.lastContact && s.lastContact.at.slice(0, 10) >= from && s.lastContact.at.slice(0, 10) <= to);
-  return { answered: c.filter(s => s.lastContact!.answered), waiting: c.filter(s => !s.lastContact!.answered) };
+  return {
+    answered: c.filter(s => s.lastContact!.answered), waiting: c.filter(s => !s.lastContact!.answered),
+    coming: c.filter(s => s.lastContact!.willCome === true), notComing: c.filter(s => s.lastContact!.willCome === false),
+  };
 }
 
 const line = (c: Counts) => `${c.present} P · ${c.absent} A · ${c.pending} E (en attente)${c.notPointed ? ` · ${c.notPointed} non pointées` : ""}`;
@@ -62,10 +65,11 @@ export function buildFamilyReport(o: {
     `Rencontres de famille d'impact : ${fiw.present} présences · ${fiw.absent.length} absences`,
     ...fiw.absent.map(a => `• ${a.name} : absente en famille d'impact · ${a.reason}`),
     `Appels et messages : ${ct.answered.length} ont répondu · ${ct.waiting.length} pas encore`,
+    `Présence confirmée : ${ct.coming.length} viennent · ${ct.notComing.length} ne viennent pas`,
     `Rapports reçus : ${o.reports.length} sur ${o.makers.length} faiseurs`, "",
     "*2. Par faiseur*",
     ...o.makers.map(m => { const c = countWeek(active.filter(s => s.makerId === m.id), week, attendance, pending); const k = contactsOf(active.filter(s => s.makerId === m.id), week); return `• ${m.name} : ${c.souls} âmes, ${line(c)} · contacts ${k.answered.length} répondu, ${k.waiting.length} pas encore${got.has(m.id) ? "" : " · rapport pas encore envoyé"}`; }), "",
-    "*3. Suivi des appels*", ...(ct.answered.length + ct.waiting.length ? [...ct.answered.map(s => `• ${s.name} : a répondu${s.lastContact!.text ? " · " + s.lastContact!.text : ""}`), ...ct.waiting.map(s => `• ${s.name} : pas encore répondu${s.lastContact!.text ? " · " + s.lastContact!.text : ""}`)] : ["Aucun suivi noté cette semaine"]), "",
+    "*3. Suivi des appels*", ...(ct.answered.length + ct.waiting.length ? [...ct.answered.map(s => `• ${s.name} : a répondu${s.lastContact!.willCome === true ? " · vient ✅" : s.lastContact!.willCome === false ? " · ne vient pas" : ""}${s.lastContact!.text ? " · " + s.lastContact!.text : ""}`), ...ct.waiting.map(s => `• ${s.name} : pas encore répondu${s.lastContact!.text ? " · " + s.lastContact!.text : ""}`)] : ["Aucun suivi noté cette semaine"]), "",
     "*4. Difficultés*", ...(diffs.length ? diffs : ["Aucune difficulté signalée"]), "",
     "*5. Formations*", ...(forms.length ? forms : ["Aucune formation en cours"]),
     ...(o.comment ? ["", "*6. Mot du berger*", o.comment] : [])

@@ -173,12 +173,14 @@ export const reinstateSoul = (uid: string, soulId: string) =>
   updateDoc(doc(db, "souls", soulId), { state: "active", makerId: null, becameMaker: deleteField(), exitReason: deleteField(), exitDate: deleteField(), history: hist(uid, "Réintégrée dans le suivi"), ...stamp(uid) });
 
 /** Suivi d'un appel ou d'un message : l'âme a répondu ou pas encore, avec un petit texte (repris dans le rapport du faiseur). */
-export async function logContact(me: UserProfile, soulId: string, answered: boolean, text: string) {
+export async function logContact(me: UserProfile, soulId: string, answered: boolean, text: string, willCome?: boolean | null) {
+  const come = answered ? (willCome ?? null) : null;
+  const comeTxt = come === true ? " · vient au culte" : come === false ? " · ne vient pas" : "";
   await updateDoc(doc(db, "souls", soulId), {
-    lastContact: { at: new Date().toISOString(), answered, text, by: me.id, byName: me.name },
-    history: hist(me.id, answered ? `A répondu${text ? " : " + text : ""}` : `Pas encore de réponse${text ? " : " + text : ""}`), ...stamp(me.id)
+    lastContact: { at: new Date().toISOString(), answered, willCome: come, text, by: me.id, byName: me.name },
+    history: hist(me.id, (answered ? `A répondu${comeTxt}` : "Pas encore de réponse") + (text ? " : " + text : "")), ...stamp(me.id)
   });
-  await addNote(soulId, me.id, me.name, `${answered ? "A répondu" : "Pas encore répondu"}${text ? " · " + text : ""}`, "call");
+  await addNote(soulId, me.id, me.name, `${answered ? "A répondu" : "Pas encore répondu"}${comeTxt}${text ? " · " + text : ""}`, "call");
 }
 /** L'âme ne veut plus être contactée : c'est noté, daté et signé ; on peut le lever si elle le redemande. */
 export const setNoContact = (me: UserProfile, soulId: string, on: boolean, reason = "") =>

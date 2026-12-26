@@ -99,7 +99,8 @@ function MakerView({ week }: { week: string }) {
     {askFor && <AbsenceSheet name={askFor.name} reason={attendance.get(askFor.id)?.get(week)?.reason} onSave={r => mark(askFor, false, r)} onClose={() => setAskFor(null)} />}
 
     <div className="eyebrow">Suivi des appels de la semaine</div>
-    <div className="list">{ct.answered.length + ct.waiting.length ? [...ct.answered, ...ct.waiting].map(s => <div className="note" key={s.id}><b style={{ fontWeight: 500 }}>{s.name}</b> · {s.lastContact!.answered ? "a répondu" : "pas encore répondu"}{s.lastContact!.text ? ` · ${s.lastContact!.text}` : ""}</div>) : <div className="empty" style={{ padding: 14 }}>Note sur la fiche de chaque âme si elle a répondu à ton appel ou ton message.</div>}</div>
+    {ct.answered.length + ct.waiting.length > 0 && <p className="small" style={{ margin: "0 2px 6px" }}>{ct.coming.length} viennent · {ct.notComing.length} ne viennent pas · {ct.waiting.length} pas encore joint{ct.waiting.length > 1 ? "es" : "e"}</p>}
+    <div className="list">{ct.answered.length + ct.waiting.length ? [...ct.answered, ...ct.waiting].map(s => <div className="note" key={s.id}><b style={{ fontWeight: 500 }}>{s.name}</b> · {s.lastContact!.answered ? "a répondu" : "pas encore répondu"}{s.lastContact!.willCome === true ? " · vient ✅" : s.lastContact!.willCome === false ? " · ne vient pas" : ""}{s.lastContact!.text ? ` · ${s.lastContact!.text}` : ""}</div>) : <div className="empty" style={{ padding: 14 }}>Note sur la fiche de chaque âme si elle a répondu et si elle vient au culte.</div>}</div>
 
     <div className="eyebrow">Famille d'impact · rencontres de la semaine</div>
     <div className="list">{fiw.present + fiw.absent.length ? <>

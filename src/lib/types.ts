@@ -154,6 +154,9 @@ export interface HistoryEntry {
   text: string;
 }
 
+/** Sujet de prière pour une âme, puis exaucé (avec la date et une note). */
+export interface PrayerRequest { text: string; at: string; by: string; byName?: string; answered?: { at: string; note?: string } | null; }
+
 export interface Soul {
   id: string;
   name: string;
@@ -178,6 +181,10 @@ export interface Soul {
   /** Moins de 25 ans : peut aller dans une famille d'impact jeunes (mardi). */
   young?: boolean;
   age?: number | null;
+  /** Date de naissance (ISO AAAA-MM-JJ), pour souhaiter l'anniversaire. */
+  birthday?: string | null;
+  /** Sujets de prière de l'âme, avec suivi des exaucements. */
+  prayers?: PrayerRequest[];
   impactFamilyId?: string | null;
   /** Rattachée à sa famille d'impact depuis (AAAA-MM-JJ). */
   impactSince?: string | null;
@@ -188,7 +195,7 @@ export interface Soul {
   /** Contact du pilote envoyé à l'âme (date). */
   impactContactSentAt?: string;
   /** Dernier contact du faiseur : l'âme a répondu ou pas encore. */
-  lastContact?: { at: string; answered: boolean; text?: string; by: string; byName?: string } | null;
+  lastContact?: { at: string; answered: boolean; willCome?: boolean | null; text?: string; by: string; byName?: string } | null;
   /** Dernière invitation au culte envoyée (date). */
   lastInvite?: string;
   /** L'âme ne souhaite plus être contactée : sa volonté passe avant tout. */

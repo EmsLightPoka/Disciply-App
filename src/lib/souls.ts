@@ -99,3 +99,44 @@ export function groupLink(raw: string): string | null {
 }
 
 export const STATUS_LABEL = { NC: "Nouveau converti", NA: "Nouvel arrivant" } as const;
+
+/** Jours avant le prochain anniversaire (0 = aujourd'hui), ou null si la date manque. */
+export function daysUntilBirthday(birthday?: string | null): number | null {
+  if (!birthday) return null;
+  const b = new Date(birthday + "T00:00:00");
+  if (Number.isNaN(b.getTime())) return null;
+  const now = new Date();
+  const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let next = new Date(today0.getFullYear(), b.getMonth(), b.getDate());
+  if (next.getTime() < today0.getTime()) next = new Date(today0.getFullYear() + 1, b.getMonth(), b.getDate());
+  return Math.round((next.getTime() - today0.getTime()) / 864e5);
+}
+
+/** « 3 janvier » à partir d'une date ISO. */
+export function dayMonth(birthday?: string | null): string {
+  if (!birthday) return "";
+  const b = new Date(birthday + "T00:00:00");
+  if (Number.isNaN(b.getTime())) return "";
+  return b.toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+}
+
+/** Avant le culte (samedi) : âme dont la présence n'est pas encore confirmée cette semaine. */
+export function toConfirmPresence(s: Soul): boolean {
+  if (s.noContact || s.state !== "active") return false;
+  const lc = s.lastContact;
+  if (lc && lc.willCome != null) {
+    const age = (Date.now() - new Date(lc.at).getTime()) / 864e5;
+    if (age <= 6) return false; // déjà confirmée cette semaine
+  }
+  return true;
+}
+
+/** Nouvelle âme à appeler dans les premiers jours (reçue récemment, pas encore jointe). */
+export function toFollowUp(s: Soul, days = 4): boolean {
+  if (s.noContact || s.state !== "active") return false;
+  if (!s.arrivalDate) return false;
+  const arrived = new Date(s.arrivalDate + "T00:00:00").getTime();
+  const age = (Date.now() - arrived) / 864e5;
+  if (age < 0 || age > days) return false;
+  return !(s.lastContact?.answered);
+}

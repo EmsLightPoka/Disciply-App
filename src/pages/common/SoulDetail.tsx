@@ -13,7 +13,8 @@ import { isCampusAdmin, isLeader } from "../../lib/types";
 import AssignSheet from "../../components/AssignSheet";
 import { SoulGroup } from "../../components/FamilyGroup";
 import { fullDate, lastSundays, shortDate, today } from "../../lib/dates";
-import { STATUS_LABEL, ageBand, formatPhone, stepCount, telHref, waHref } from "../../lib/souls";
+import { STATUS_LABEL, ageBand, dayMonth, daysUntilBirthday, formatPhone, stepCount, telHref, waHref } from "../../lib/souls";
+import { waLink } from "../../lib/invite";
 import { downloadCsv, stamp } from "../../lib/export";
 import { Avatar, Loading, Sheet, Top, frError, useToast } from "../../components/ui";
 import { IChat, IPhone, IPlus } from "../../components/Icons";
@@ -23,7 +24,8 @@ import { participation } from "../../lib/impact";
 
 type Modal = null | { kind: "step"; stepId: string } | { kind: "cancel"; stepId: string } | { kind: "note" } | { kind: "edit" }
   | { kind: "more" } | { kind: "assign" } | { kind: "transfer" } | { kind: "exit" } | { kind: "delete" } | { kind: "difficulty" } | { kind: "formation"; name: string }
-  | { kind: "contact"; answered: boolean } | { kind: "nocontact" } | { kind: "campus" };
+  | { kind: "contact"; answered: boolean } | { kind: "nocontact" } | { kind: "campus" }
+  | { kind: "prayer" } | { kind: "prayerDone"; idx: number };
 
 export default function SoulDetail() {
   const { id = "" } = useParams();
@@ -39,6 +41,7 @@ export default function SoulDetail() {
   const [text, setText] = useState("");
   const [date, setDate] = useState(today());
   const [detail, setDetail] = useState("");
+  const [come, setCome] = useState<boolean | null>(null);
 
   if (soulQ.loading) return <Loading />;
   const s = soulQ.data;
@@ -51,7 +54,10 @@ export default function SoulDetail() {
   const nextIdx = settings.steps.findIndex(st => !s.steps?.[st.id]);
   const att = attendance.get(s.id);
   const abs = streak(s.id);
-  const close = () => { setModal(null); setText(""); setDetail(""); setDate(today()); };
+  const bday = daysUntilBirthday(s.birthday);
+  const prayers = s.prayers ?? [];
+  const wishText = `Joyeux anniversaire ${s.name.split(" ")[0]} ! 🎉 Toute la famille ${familyName(s.familyId)} pense à toi aujourd'hui. Que Dieu te comble de sa paix et de ses bénédictions. 🙏`;
+  const close = () => { setModal(null); setText(""); setDetail(""); setDate(today()); setCome(null); };
 
   async function run(fn: () => Promise<unknown>, ok: string, action?: { label: string; fn: () => void }) {
     setBusy(true);
@@ -122,10 +128,16 @@ export default function SoulDetail() {
         <a className="wa" href={waHref(s.phone)} target="_blank" rel="noreferrer"><IChat />WhatsApp</a>
       </div>}
 
+      {bday != null && bday <= 7 && !s.noContact && s.state !== "exited" && <div className="hero" style={{ margin: "12px 0" }}>
+        <span className="big">🎂 {bday === 0 ? `C'est l'anniversaire de ${s.name.split(" ")[0]} aujourd'hui !` : bday === 1 ? `Anniversaire de ${s.name.split(" ")[0]} demain` : `Anniversaire de ${s.name.split(" ")[0]} dans ${bday} jours`}</span>
+        <span className="small">Le {dayMonth(s.birthday)} · un petit message fait toujours plaisir.</span>
+        {s.phone && <a className="btn grad" style={{ alignSelf: "flex-start" }} href={waLink(s.phone, wishText)} target="_blank" rel="noreferrer"><IChat />Souhaiter sur WhatsApp</a>}
+      </div>}
+
       {!s.noContact && s.state === "active" && <>
         <div className="eyebrow">Suivi des appels et messages</div>
         <div className="card">
-          <p style={{ margin: "0 0 10px" }}>{s.lastContact ? <>Dernier contact le {new Date(s.lastContact.at).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} : <b>{s.lastContact.answered ? "a répondu" : "pas encore répondu"}</b>{s.lastContact.text ? ` · ${s.lastContact.text}` : ""}</> : "Après un appel ou un message WhatsApp, note si l'âme a répondu. C'est repris dans ton rapport."}</p>
+          <p style={{ margin: "0 0 10px" }}>{s.lastContact ? <>Dernier contact le {new Date(s.lastContact.at).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} : <b>{s.lastContact.answered ? "a répondu" : "pas encore répondu"}</b>{s.lastContact.willCome === true ? " · vient au culte ✅" : s.lastContact.willCome === false ? " · ne vient pas" : ""}{s.lastContact.text ? ` · ${s.lastContact.text}` : ""}</> : "Après un appel ou un message WhatsApp, note si l'âme a répondu et si elle vient. C'est repris dans ton rapport."}</p>
           <div className="btnrow" style={{ marginTop: 0 }}>
             <button className="btn primary sm" onClick={() => setModal({ kind: "contact", answered: true })}>A répondu</button>
             <button className="btn ghost sm" onClick={() => setModal({ kind: "contact", answered: false })}>Pas encore répondu</button>
@@ -198,6 +210,17 @@ export default function SoulDetail() {
         </>;
       })()}
 
+      <div className="eyebrow">Sujets de prière <button className="btn ghost sm" style={{ flex: "none" }} onClick={() => setModal({ kind: "prayer" })}><IPlus />Ajouter</button></div>
+      <div className="list">{prayers.length ? [...prayers].map((p, i) => ({ p, i })).reverse().map(({ p, i }) => (
+        <div className="row" key={i} style={{ flexWrap: "wrap" }}>
+          <span className="main-col">
+            <div className="name" style={{ textDecoration: p.answered ? "line-through" : "none", opacity: p.answered ? .7 : 1 }}>{p.text}</div>
+            <div className="meta">{p.answered ? <span className="chip ok">Exaucé {shortDate(p.answered.at)}{p.answered.note ? ` · ${p.answered.note}` : ""}</span> : <>Noté le {shortDate(p.at)}{p.byName ? ` · ${p.byName}` : ""}</>}</div>
+          </span>
+          {!p.answered && s.state !== "exited" && <button className="btn primary sm" style={{ flex: "none" }} onClick={() => setModal({ kind: "prayerDone", idx: i })}>Exaucé 🙏</button>}
+        </div>
+      )) : <div className="empty" style={{ padding: 16 }}>Note les sujets de prière de {s.name.split(" ")[0]}, puis reviens demander des nouvelles.</div>}</div>
+
       <div className="eyebrow">Notes <button className="btn ghost sm" style={{ flex: "none" }} onClick={() => setModal({ kind: "note" })}><IPlus />Ajouter</button></div>
       <div className="list">{notesQ.data.length ? notesQ.data.map(n => (
         <div className="note" key={n.id}><div className="when">{n.createdAt ? n.createdAt.toDate().toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) : "À l'instant"} · {n.authorName}</div>{n.text}</div>
@@ -207,6 +230,7 @@ export default function SoulDetail() {
       <div className="card"><dl className="kv">
         <dt>Téléphone</dt><dd>{s.phone ? formatPhone(s.phone) : "—"}</dd>
         <dt>Âge</dt><dd>{s.age != null ? `${s.age} ans · ${ageBand(s.age)}` : "—"}</dd>
+        <dt>Anniversaire</dt><dd>{s.birthday ? dayMonth(s.birthday) : "—"}</dd>
         <dt>Quartier</dt><dd>{s.neighborhood || "—"}</dd>
         <dt>Sexe</dt><dd>{s.gender === "F" ? "Femme" : "Homme"}</dd>
         <dt>Culte</dt><dd>{s.service}</dd>
@@ -296,14 +320,29 @@ export default function SoulDetail() {
         </Sheet>)}
       {modal?.kind === "contact" && (
         <Sheet title={modal.answered ? "L'âme a répondu" : "Pas encore de réponse"} onClose={close}>
+          {modal.answered && <div className="field"><label>Vient-elle au culte ?</label><div className="toggle">
+            <button type="button" aria-pressed={come === true} onClick={() => setCome(come === true ? null : true)}>Oui, elle vient</button>
+            <button type="button" aria-pressed={come === false} onClick={() => setCome(come === false ? null : false)}>Ne vient pas</button>
+          </div><span className="hint">Facultatif — repris dans ton rapport d'appels.</span></div>}
           <div className="field"><label htmlFor="ct">Ce qui s'est dit (facultatif)</label><textarea id="ct" value={text} onChange={e => setText(e.target.value)} placeholder={modal.answered ? "Ex. Elle viendra dimanche avec sa sœur." : "Ex. Appelée deux fois, message WhatsApp envoyé."} /></div>
-          <button className="btn primary block" disabled={busy} onClick={() => run(() => logContact(me, s.id, modal.answered, text.trim()), "Suivi enregistré : il apparaîtra dans ton rapport")}>Enregistrer</button>
+          <button className="btn primary block" disabled={busy} onClick={() => run(() => logContact(me, s.id, modal.answered, text.trim(), come), "Suivi enregistré : il apparaîtra dans ton rapport")}>Enregistrer</button>
         </Sheet>)}
       {modal?.kind === "nocontact" && (
         <Sheet title="Ne souhaite plus être contactée" onClose={close}>
           <p className="small" style={{ marginTop: 0 }}>Sa volonté passe avant tout. Les boutons d'appel, de message et d'invitation disparaissent pour elle. C'est daté et signé à ton nom.</p>
           <div className="field"><label htmlFor="nc">Précision (facultatif)</label><input id="nc" value={text} onChange={e => setText(e.target.value)} placeholder="Ex. Demandé par téléphone le 12/11" /></div>
           <button className="btn danger block" disabled={busy} onClick={() => run(() => setNoContact(me, s.id, true, text.trim()), "C'est noté : elle ne sera plus contactée")}>Confirmer</button>
+        </Sheet>)}
+      {modal?.kind === "prayer" && (
+        <Sheet title={`Sujet de prière pour ${s.name.split(" ")[0]}`} onClose={close}>
+          <div className="field"><label htmlFor="pr">Pour quoi prier ?</label><textarea id="pr" value={text} onChange={e => setText(e.target.value)} placeholder="Ex. Un emploi, la santé de sa maman, la paix dans son foyer…" /></div>
+          <button className="btn primary block" disabled={busy || !text.trim()} onClick={() => run(() => updateSoul(uid, s.id, { prayers: [...prayers, { text: text.trim(), at: new Date().toISOString(), by: uid, byName: me.name, answered: null }] }), "Sujet de prière enregistré")}>Enregistrer</button>
+        </Sheet>)}
+      {modal?.kind === "prayerDone" && (
+        <Sheet title="Dieu a répondu 🙏" onClose={close}>
+          <p className="small" style={{ marginTop: 0 }}>« {prayers[modal.idx]?.text} »</p>
+          <div className="field"><label htmlFor="pd">Comment (facultatif)</label><input id="pd" value={text} onChange={e => setText(e.target.value)} placeholder="Ex. Elle a trouvé du travail" /></div>
+          <button className="btn primary block" disabled={busy} onClick={() => run(() => updateSoul(uid, s.id, { prayers: prayers.map((p, i) => i === modal.idx ? { ...p, answered: { at: new Date().toISOString(), note: text.trim() || undefined } } : p) }), "Exaucement noté. Gloire à Dieu !")}>Marquer comme exaucé</button>
         </Sheet>)}
       {modal?.kind === "campus" && <CampusTransfer s={s} onClose={close} />}
       {me.role === "maker" && s.makerId !== uid && <p className="small"><Link to="/ames">Retour à mes âmes</Link></p>}
