@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
 import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
-import { currentSunday } from "../../lib/dates";
-import { Avatar, Loading, Top } from "../../components/ui";
+import { currentSunday, lastSundays, shortDate } from "../../lib/dates";
+import { Avatar, Loading, Sparkline, Top } from "../../components/ui";
 import { FamilyMakers, usePublishFamilyStats } from "../../components/FamilyView";
 import { IAlert, ICheck, IInbox, IPlus, IUsers } from "../../components/Icons";
 
@@ -19,6 +19,15 @@ export default function FamilyHome() {
   const makers = workers.filter(w => w.role === "maker" && w.active);
   const notPointed = makers.filter(m => active.some(s => s.makerId === m.id && !attendance.get(s.id)?.get(sunday)));
 
+  // Tendance de présence de la famille sur les 8 derniers dimanches (présents / pointés).
+  const weeks = lastSundays(8);
+  const trend = weeks.map(d => {
+    let p = 0, t = 0;
+    for (const s of active) { const a = attendance.get(s.id)?.get(d); if (a) { t++; if (a.present) p++; } }
+    return { d, rate: t ? p / t : 0, t };
+  });
+  const showTrend = trend.filter(w => w.t > 0).length >= 2;
+
   return (
     <div className="page">
       <Top title={myFamily ? `Famille ${myFamily.name}` : "Ma famille"} sub={`Bonjour ${profile!.name.split(" ")[0]}`} />
@@ -28,6 +37,17 @@ export default function FamilyHome() {
         <Link to="/a-attribuer" className="stat" style={{ textDecoration: "none", color: "inherit" }}><div className="ic"><IInbox /></div><div className="v">{unassigned.length}</div><div className="l">à attribuer</div></Link>
         <div className="stat"><div className="ic bad"><IAlert /></div><div className="v">{alerts.length}</div><div className="l">en alerte</div></div>
       </div>
+
+      {showTrend && <>
+        <div className="eyebrow">Tendance de présence · 8 dimanches</div>
+        <div className="card">
+          <Sparkline values={trend.map(w => w.rate)} labels={trend.map(w => shortDate(w.d))} />
+          <div className="small" style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
+            <span>{shortDate(trend[0].d)}</span>
+            <span><b style={{ color: "var(--fg)" }}>{Math.round(trend[trend.length - 1].rate * 100)}%</b> ce dimanche</span>
+          </div>
+        </div>
+      </>}
 
       {unassigned.length > 0 && <div className="hero" style={{ marginTop: 16 }}>
         <span className="big">{unassigned.length} âme{unassigned.length > 1 ? "s" : ""} sans faiseur</span>

@@ -51,9 +51,9 @@ export default function SoulDetail() {
   const abs = streak(s.id);
   const close = () => { setModal(null); setText(""); setDetail(""); setDate(today()); };
 
-  async function run(fn: () => Promise<unknown>, ok: string) {
+  async function run(fn: () => Promise<unknown>, ok: string, action?: { label: string; fn: () => void }) {
     setBusy(true);
-    try { await fn(); toast(ok); close(); }
+    try { await fn(); toast(ok, action); close(); }
     catch (e) { toast(frError(e)); }
     finally { setBusy(false); }
   }
@@ -136,12 +136,20 @@ export default function SoulDetail() {
         return <button key={f} className={st ?? ""} onClick={() => setModal({ kind: "formation", name: f })}>{f}{st === "done" ? " · terminée" : st === "started" ? " · en cours" : ""}</button>;
       })}</div>
 
-      <div className="eyebrow">8 derniers dimanches</div>
-      <div className="pills">{lastSundays(8).map(d => {
-        const a = att?.get(d);
-        const e = !a && pendingMap.get(s.id)?.has(d);
-        return <span key={d} className={"pill " + (a ? (a.present ? "p" : "a") : e ? "e" : "n")} title={`${shortDate(d)} : ${a ? (a.present ? "présent" : "absent" + (a.reason ? " (" + a.reason + ")" : "")) : e ? "en attente (pas encore de retour)" : "non pointé"}`}>{a ? (a.present ? "P" : "A") : e ? "E" : "–"}</span>;
-      })}</div>
+      {(() => {
+        const days = lastSundays(12);
+        const pres = days.filter(d => att?.get(d)?.present).length;
+        const abs = days.filter(d => att?.get(d)?.present === false).length;
+        const rate = pres + abs ? Math.round((pres / (pres + abs)) * 100) : null;
+        return <>
+          <div className="eyebrow">12 derniers dimanches{rate != null ? ` · ${rate}% de présence` : ""}</div>
+          <div className="pills">{days.map(d => {
+            const a = att?.get(d);
+            const e = !a && pendingMap.get(s.id)?.has(d);
+            return <span key={d} className={"pill " + (a ? (a.present ? "p" : "a") : e ? "e" : "n")} title={`${shortDate(d)} : ${a ? (a.present ? "présent" : "absent" + (a.reason ? " (" + a.reason + ")" : "")) : e ? "en attente (pas encore de retour)" : "non pointé"}`}>{a ? (a.present ? "P" : "A") : e ? "E" : "–"}</span>;
+          })}</div>
+        </>;
+      })()}
 
       <div className="eyebrow">Notes <button className="btn ghost sm" style={{ flex: "none" }} onClick={() => setModal({ kind: "note" })}><IPlus />Ajouter</button></div>
       <div className="list">{notesQ.data.length ? notesQ.data.map(n => (
@@ -228,7 +236,7 @@ export default function SoulDetail() {
         </Sheet>)}
       {modal?.kind === "exit" && (
         <Sheet title="Pourquoi sortir du suivi ?" onClose={close}>
-          <div className="opts">{settings.exitReasons.map(r => <button key={r} disabled={busy} onClick={() => run(() => exitSoul(uid, s.id, r), "Âme archivée")}>{r}</button>)}</div>
+          <div className="opts">{settings.exitReasons.map(r => <button key={r} disabled={busy} onClick={() => run(() => exitSoul(uid, s.id, r), "Âme archivée", { label: "Annuler", fn: () => { reinstateSoul(uid, s.id).then(() => toast("Âme réintégrée")).catch(e => toast(frError(e))); } })}>{r}</button>)}</div>
         </Sheet>)}
       {modal?.kind === "delete" && (
         <Sheet title="Supprimer définitivement ?" onClose={close}>
