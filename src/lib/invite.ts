@@ -1,5 +1,8 @@
 import { DEFAULT_SETTINGS, type InviteCard, type Settings } from "./types";
 import { fromIso, nextSunday, today } from "./dates";
+import { type BilletContent, loadBilletFonts, templateById } from "./billetTemplates";
+
+export interface BilletOpts { firstName?: string; templateId?: string; photo?: HTMLImageElement | null; }
 
 export const card = (s: Settings): InviteCard => ({ ...DEFAULT_SETTINGS.inviteCard!, ...(s.inviteCard ?? {}) });
 
@@ -19,54 +22,53 @@ export function inviteText(s: Settings, soulName: string, makerName: string) {
   });
 }
 
-const wrap = (ctx: CanvasRenderingContext2D, text: string, x: number, y: number, max: number, lh: number) => {
-  const words = text.split(" "); let line = ""; let yy = y;
-  for (const w of words) { const t = line ? line + " " + w : w; if (ctx.measureText(t).width > max && line) { ctx.fillText(line, x, yy); line = w; yy += lh; } else line = t; }
-  if (line) ctx.fillText(line, x, yy);
-  return yy + lh;
-};
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-/** Dessine le billet sur un canevas (1080 × 1350), aux couleurs de l'église. */
-async function drawBillet(s: Settings, firstName?: string): Promise<HTMLCanvasElement> {
+/** Rassemble le contenu du billet (texte + couleurs) à partir des réglages. */
+function billetContent(s: Settings, firstName?: string): BilletContent {
   const c = card(s);
+  return {
+    name: firstName, title: c.title, subtitle: c.subtitle, dateLabel: cap(sundayLabel()),
+    time: c.time, place: c.place, verse: c.verse, church: s.churchName,
+    color1: c.color1, color2: c.color2, accent: c.accent,
+  };
+}
+
+/** Normalise les options : accepte un simple prénom (ancien appel) ou un objet d'options. */
+const toOpts = (o?: BilletOpts | string): BilletOpts => (typeof o === "string" ? { firstName: o } : (o ?? {}));
+
+/** Dessine le billet sur un canevas (1080 × 1350), selon le modèle choisi. */
+async function drawBillet(s: Settings, o?: BilletOpts | string): Promise<HTMLCanvasElement> {
+  const opts = toOpts(o);
   const W = 1080, H = 1350;
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const ctx = cv.getContext("2d")!;
-  await document.fonts?.ready;
-  const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, c.color1); g.addColorStop(1, c.color2);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  // Arc décoratif
-  ctx.strokeStyle = c.accent; ctx.globalAlpha = .18; ctx.lineWidth = 90; ctx.beginPath(); ctx.arc(W - 60, 140, 300, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
-  try {
-    const img = new Image(); img.src = "/logo-white.png"; await img.decode();
-    const w = 380, h = (img.height / img.width) * w; ctx.drawImage(img, 90, 90, w, h);
-  } catch { /* pas de logo */ }
-  ctx.fillStyle = "#fff"; ctx.textAlign = "left";
-  ctx.font = "600 44px 'Plus Jakarta Sans', sans-serif"; ctx.globalAlpha = .85;
-  ctx.fillText(firstName ? `${firstName},` : s.churchName, 90, 420); ctx.globalAlpha = 1;
-  ctx.font = "800 104px 'Plus Jakarta Sans', sans-serif";
-  let y = wrap(ctx, c.title, 90, 540, W - 180, 116);
-  const bar = ctx.createLinearGradient(90, 0, 450, 0); bar.addColorStop(0, "#FEC604"); bar.addColorStop(.5, "#FE9B02"); bar.addColorStop(1, "#FF7203");
-  ctx.fillStyle = bar; ctx.fillRect(90, y - 50, 260, 14);
-  ctx.fillStyle = "#fff"; ctx.font = "600 54px 'Plus Jakarta Sans', sans-serif";
-  y = wrap(ctx, c.subtitle, 90, y + 60, W - 180, 66);
-  ctx.font = "500 46px Inter, sans-serif";
-  const label = sundayLabel(); y = wrap(ctx, label.charAt(0).toUpperCase() + label.slice(1), 90, y + 20, W - 180, 60);
-  ctx.fillStyle = c.accent; ctx.font = "700 46px Inter, sans-serif"; y = wrap(ctx, c.time, 90, y + 4, W - 180, 58);
-  ctx.fillStyle = "#fff"; ctx.font = "500 42px Inter, sans-serif"; y = wrap(ctx, c.place, 90, y + 4, W - 180, 56);
-  ctx.font = "italic 400 38px Fraunces, Georgia, serif"; ctx.globalAlpha = .85; wrap(ctx, c.verse, 90, H - 170, W - 180, 50); ctx.globalAlpha = 1;
+  await loadBilletFonts();
+  const tpl = templateById(opts.templateId);
+  await tpl.draw(ctx, W, H, billetContent(s, opts.firstName), opts.photo);
   return cv;
 }
 
-/** Le billet d'invitation, en image PNG (1080 × 1350), aux couleurs de l'église. */
-export async function inviteImage(s: Settings, firstName?: string): Promise<Blob> {
-  const cv = await drawBillet(s, firstName);
+/** Charge un fichier image (upload) en HTMLImageElement prêt à dessiner. */
+export async function loadPhoto(file: File): Promise<HTMLImageElement> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode(); return img;
+  } finally {
+    // L'objet image garde ses données décodées ; on peut révoquer l'URL.
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+}
+
+/** Le billet d'invitation, en image PNG (1080 × 1350), selon le modèle choisi. */
+export async function inviteImage(s: Settings, o?: BilletOpts | string): Promise<Blob> {
+  const cv = await drawBillet(s, o);
   return await new Promise(r => cv.toBlob(b => r(b!), "image/png"));
 }
 
 /** Le même billet, en fichier PDF (une page, image intégrée). */
-export async function invitePdf(s: Settings, firstName?: string): Promise<Blob> {
-  const cv = await drawBillet(s, firstName);
+export async function invitePdf(s: Settings, o?: BilletOpts | string): Promise<Blob> {
+  const cv = await drawBillet(s, o);
   const jpeg = dataUriToBytes(cv.toDataURL("image/jpeg", 0.92));
   return pdfFromJpeg(jpeg, cv.width, cv.height);
 }

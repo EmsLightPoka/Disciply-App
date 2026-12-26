@@ -28,3 +28,4 @@ export const IMenu = (x: P) => <svg viewBox="0 0 24 24" {...p} {...x}><rect x="4
 export const IDownload = (x: P) => <svg viewBox="0 0 24 24" {...p} {...x}><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>;
 export const IShareUp = (x: P) => <svg viewBox="0 0 24 24" {...p} {...x}><path d="M12 15V4M8.5 7.5 12 4l3.5 3.5" /><path d="M6 11H5a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1h-1" /></svg>;
 export const IPlusBox = (x: P) => <svg viewBox="0 0 24 24" {...p} {...x}><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8.5v7M8.5 12h7" /></svg>;
+export const IImage = (x: P) => <svg viewBox="0 0 24 24" {...p} {...x}><rect x="3" y="4" width="18" height="16" rx="2.5" /><circle cx="8.5" cy="9.5" r="1.8" /><path d="M21 16l-5-5-7 7" /></svg>;
