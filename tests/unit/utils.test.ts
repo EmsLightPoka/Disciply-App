@@ -1,3 +1,4 @@
+import { clampCrop, cropRect } from "../../src/lib/photo";
 import { describe, it, expect } from "vitest";
 import { nationalPhone, samePhone, phoneError, formatPhone } from "../../src/lib/souls";
 import { parseCsv, pick } from "../../src/lib/export";
@@ -50,5 +51,20 @@ describe("lecture CSV", () => {
     const { rows } = parseCsv("Téléphone;Famille\n695000000;Zoé\n");
     expect(pick(rows[0], "telephone")).toBe("695000000");
     expect(pick(rows[0], "famille")).toBe("Zoé");
+  });
+});
+
+describe("recadrage de la photo de profil", () => {
+  it("au départ, prend le carré central", () => {
+    expect(cropRect(400, 300, 260, { zoom: 1, x: 0, y: 0 })).toEqual({ sx: 50, sy: 0, size: 300 });
+  });
+  it("ne laisse jamais de bord vide", () => {
+    for (const [w, h] of [[3000, 4000], [640, 480], [50, 50]]) for (const zoom of [0.2, 1, 2.5, 9]) for (const d of [-9999, 0, 9999]) {
+      const r = cropRect(w, h, 260, clampCrop(w, h, 260, { zoom, x: d, y: d }));
+      expect(r.sx).toBeGreaterThanOrEqual(-1e-6);
+      expect(r.sy).toBeGreaterThanOrEqual(-1e-6);
+      expect(r.sx + r.size).toBeLessThanOrEqual(w + 1e-6);
+      expect(r.sy + r.size).toBeLessThanOrEqual(h + 1e-6);
+    }
   });
 });

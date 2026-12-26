@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { IBack, IBell, ISearch } from "./Icons";
+import { IBack, IBell, IPlus, ISearch } from "./Icons";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "../lib/firebase";
+import { ROLE_LABEL, type UserProfile } from "../lib/types";
 import { useSession } from "../lib/session";
 import { useScope } from "../lib/scope";
 import { initials } from "../lib/souls";
@@ -87,7 +90,7 @@ export function Top({ title, sub, back, right, kicker }: { title: string; sub?: 
           {!title && right}
           {profile && <QuickSearch />}
           <Link to="/notifications" className="hd-btn" aria-label={`Notifications${unread ? `, ${unread} non lues` : ""}`}><IBell />{unread > 0 && <span className="hd-dot" />}</Link>
-          {profile && <Link to="/profil" className="me" aria-label="Mon profil">{initials(profile.name)}</Link>}
+          {profile && <Link to="/profil" className="me" aria-label={profile.photo ? "Mon profil" : "Mon profil, ajouter ma photo"}>{profile.photo ? <img src={profile.photo} alt="" /> : <>{initials(profile.name)}<span className="me-add"><IPlus /></span></>}</Link>}
         </span>
       </div>
       {(title || kicker || sub) && <div className="hd-title">
@@ -150,7 +153,7 @@ function QuickSearch() {
             <div className="eyebrow" style={{ marginTop: 10 }}>Faiseurs</div>
             <div className="list">{ws.map(w => (
               <button className="row" key={w.id} onClick={() => go(`/ames?faiseur=${w.id}`)}>
-                <Avatar name={w.name} />
+                <Avatar name={w.name} photo={w.photo} person={w} />
                 <span className="main-col"><div className="name">{w.name}</div><div className="meta">Voir ses âmes</div></span>
               </button>))}</div>
           </>}
@@ -186,7 +189,49 @@ export function PasswordStrength({ value }: { value: string }) {
   );
 }
 
-export const Avatar = ({ name, lg }: { name: string; lg?: boolean }) => <span className={"av" + (lg ? " lg" : "")} aria-hidden="true">{initials(name)}</span>;
+/** Photo de la personne, ou ses initiales. Avec `person`, toucher la photo l'agrandit sans ouvrir la ligne. */
+export function Avatar({ name, lg, photo, person }: { name: string; lg?: boolean; photo?: string | null; person?: UserProfile }) {
+  const open = useContext(PhotoCtx);
+  const cls = "av" + (lg ? " lg" : "");
+  if (!photo) return <span className={cls} aria-hidden="true">{initials(name)}</span>;
+  return (
+    <span className={cls + (person ? " zoomable" : "")} aria-hidden="true"
+      onClick={person && (e => { e.preventDefault(); e.stopPropagation(); open(person); })}>
+      <img src={photo} alt="" />
+    </span>
+  );
+}
+
+// ---------- Photo agrandie ----------
+const PhotoCtx = createContext<(w: UserProfile) => void>(() => {});
+/** Une seule fenêtre pour toute l'app : elle ne vit pas dans la ligne touchée. */
+export function PhotoProvider({ children }: { children: ReactNode }) {
+  const [who, setWho] = useState<UserProfile | null>(null);
+  const close = useCallback(() => setWho(null), []);
+  return <PhotoCtx.Provider value={setWho}>{children}{who && <PhotoSheet w={who} onClose={close} />}</PhotoCtx.Provider>;
+}
+function PhotoSheet({ w, onClose }: { w: UserProfile; onClose: () => void }) {
+  const { families } = useSession();
+  const family = families.find(f => f.id === w.familyId);
+  return (
+    <Sheet title={w.name} onClose={onClose}>
+      <p className="small" style={{ marginTop: 0 }}>{ROLE_LABEL[w.role]}{family ? ` · Famille ${family.name}` : ""}{w.phone ? ` · ${w.phone}` : ""}</p>
+      <BigPhoto w={w} />
+      <button className="btn ghost block" onClick={onClose}>Fermer</button>
+    </Sheet>
+  );
+}
+/** La vignette s'affiche tout de suite, puis la grande photo la remplace. */
+export function BigPhoto({ w }: { w: UserProfile }) {
+  const [full, setFull] = useState<string | null>(null);
+  useEffect(() => {
+    let on = true;
+    setFull(null);
+    if (w.photo) getDoc(doc(db, "photos", w.id)).then(s => { if (on) setFull((s.data()?.image as string) ?? null); }, () => {});
+    return () => { on = false; };
+  }, [w.id, w.photo]);
+  return w.photo ? <img className="bigphoto" src={full ?? w.photo} alt={`Photo de ${w.name}`} /> : null;
+}
 export const Dots = ({ n, total }: { n: number; total: number }) => (
   <span className="dots" aria-label={`${n} étapes sur ${total}`}>{Array.from({ length: total }, (_, i) => <i key={i} className={i < n ? "on" : ""} />)}</span>
 );

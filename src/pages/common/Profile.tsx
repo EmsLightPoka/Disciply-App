@@ -5,7 +5,8 @@ import { auth } from "../../lib/firebase";
 import { useSession, applyTheme } from "../../lib/session";
 import { updateUser } from "../../lib/api";
 import { ROLE_LABEL } from "../../lib/types";
-import { Avatar, PasswordStrength, Sheet, Top, frError, useToast } from "../../components/ui";
+import PhotoEditor from "../../components/PhotoEditor";
+import { PasswordStrength, Sheet, Top, frError, useToast } from "../../components/ui";
 
 export default function Profile() {
   const { profile, myFamily, settings, logout, campus } = useSession();
@@ -29,14 +30,11 @@ export default function Profile() {
   return (
     <div className="page">
       <Top title="Profil" />
-      <div className="card" style={{ display: "flex", gap: 14, alignItems: "center" }}>
-        <Avatar name={me.name} lg />
-        <div style={{ minWidth: 0 }}>
+      <div className="card"><PhotoEditor me={me}>
           <div style={{ fontWeight: 500, fontSize: 17 }}>{me.name}</div>
           <div className="small">{ROLE_LABEL[me.role]}</div>
           <div className="small">{isCampusAdmin(me.role) ? (campus?.name ? `Campus ${campus.name}` : settings.churchName) : myFamily ? `Famille ${myFamily.name}` : "Famille non définie"}</div>
-        </div>
-      </div>
+      </PhotoEditor></div>
 
       <div className="eyebrow">Mes informations</div>
       <div className="card">

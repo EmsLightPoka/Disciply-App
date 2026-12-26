@@ -33,9 +33,10 @@ export default function Families() {
     <div className="page">
       <Top title="Familles de disciples" sub={`${families.length} familles`} right={<button className="btn primary sm" style={{ flex: "none" }} onClick={() => open("new")}><IPlus />Nouvelle</button>} />
       <div className="list">{families.map(f => {
+        const shepherd = workers.find(w => w.id === f.shepherdId);
         const makers = workers.filter(w => w.role === "maker" && w.familyId === f.id).length;
         return (
-          <div key={f.id} className="row"><Avatar name={f.name} /><Link to={`/familles/${f.id}`} className="main-col" style={{ textDecoration: "none", color: "inherit" }}>
+          <div key={f.id} className="row"><Avatar name={f.name} photo={shepherd?.photo} person={shepherd} /><Link to={`/familles/${f.id}`} className="main-col" style={{ textDecoration: "none", color: "inherit" }}>
              <div className="name">{f.name}</div>
               <div className="meta">Berger : {f.shepherdId ? workerName(f.shepherdId) : "à définir"} · {makers} faiseur{makers > 1 ? "s" : ""} · {active.filter(s => s.familyId === f.id).length} âmes</div></Link><button className="btn ghost sm" style={{ flex: "none" }} onClick={() => open(f)}>Modifier</button></div>);
       })}{families.length === 0 && <div className="empty">Crée la première famille, par exemple « Amour ».</div>}</div>

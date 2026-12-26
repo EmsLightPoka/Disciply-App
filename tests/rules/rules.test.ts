@@ -139,6 +139,37 @@ describe("séparation des campus", () => {
   });
 });
 
+describe("photos de profil", () => {
+  const jpg = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+  const big = { image: jpg };
+  it("chacun ajoute et retire sa photo, jamais celle d'un autre", async () => {
+    for (const id of ["grace", "berger", "pasteur", "pp", "master"]) {
+      await assertSucceeds(updateDoc(doc(as(id), `users/${id}`), { photo: jpg }));
+      await assertSucceeds(setDoc(doc(as(id), `photos/${id}`), big));
+    }
+    await assertSucceeds(updateDoc(doc(as("grace"), "users/grace"), { photo: null }));
+    await assertSucceeds(deleteDoc(doc(as("grace"), "photos/grace")));
+    await assertFails(updateDoc(doc(as("grace"), "users/paul"), { photo: jpg }));
+    await assertFails(setDoc(doc(as("grace"), "photos/paul"), big));
+    await assertFails(setDoc(doc(as("off"), "photos/off"), big));
+  });
+  it("seulement une image JPEG intégrée et légère", async () => {
+    await assertFails(updateDoc(doc(as("grace"), "users/grace"), { photo: "https://exemple.com/x.jpg" }));
+    await assertFails(updateDoc(doc(as("grace"), "users/grace"), { photo: "data:image/svg+xml;base64,AAAA" }));
+    await assertFails(updateDoc(doc(as("grace"), "users/grace"), { photo: jpg + "A".repeat(40000) }));
+    await assertFails(setDoc(doc(as("grace"), "photos/grace"), { image: jpg + "A".repeat(400000) }));
+    await assertFails(setDoc(doc(as("grace"), "photos/grace"), { ...big, autre: 1 }));
+    await assertSucceeds(setDoc(doc(as("grace"), "photos/grace"), { image: jpg.replace("==", "") + "A".repeat(200000) }));
+  });
+  it("visible par la famille, le leader du campus et le pasteur principal, pas au-delà", async () => {
+    await env.withSecurityRulesDisabled(async ctx => { await setDoc(doc(ctx.firestore(), "photos/grace"), big); });
+    for (const id of ["grace", "paul", "berger", "pasteur", "pp", "master"]) await assertSucceeds(getDoc(doc(as(id), "photos/grace")));
+    for (const id of ["eric", "pasteurdla", "off"]) await assertFails(getDoc(doc(as(id), "photos/grace")));
+    await assertFails(getDoc(doc(anon(), "photos/grace")));
+    await assertFails(getDocs(collection(as("pasteur"), "photos")));
+  });
+});
+
 describe("programme de service", () => {
   it("seul le pasteur choisit la famille de service", async () => {
     const s = { campusId: "yde", familyId: "foi", date: "", slot: "1er culte", opensAt: ts(0), makersUntil: ts(H), leadersUntil: ts(2 * H) };

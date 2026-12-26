@@ -68,6 +68,21 @@ export async function createInvitation(me: UserProfile, data: {
 export const inviteLink = (id: string) => `${location.origin}/invitation/${id}`;
 export const updateUser = (id: string, data: Partial<UserProfile>) => updateDoc(doc(db, "users", id), data);
 
+// ---------- Photo de profil ----------
+/** La vignette va dans le profil (listes), la grande photo à part (chargée seulement quand on l'ouvre). */
+export async function savePhoto(uid: string, p: { thumb: string; full: string }) {
+  const b = writeBatch(db);
+  b.update(doc(db, "users", uid), { photo: p.thumb });
+  b.set(doc(db, "photos", uid), { image: p.full, updatedAt: serverTimestamp() });
+  await b.commit();
+}
+export async function removePhoto(uid: string) {
+  const b = writeBatch(db);
+  b.update(doc(db, "users", uid), { photo: null });
+  b.delete(doc(db, "photos", uid));
+  await b.commit();
+}
+
 // ---------- Réglages et familles ----------
 export const saveSettings = (campusId: string, s: Settings) => setDoc(doc(db, "settings", campusId), s);
 export const createFamily = (campusId: string, name: string, shepherdId: string | null) => addDoc(collection(db, "families"), { campusId, name, shepherdId });

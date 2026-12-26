@@ -60,7 +60,7 @@ function ToFix() {
     <div className="eyebrow">Comptes à rattacher à un campus</div>
     <p className="small" style={{ margin: "0 2px 8px" }}>Seul ton compte voit tous les campus. Ces comptes doivent devenir leader d'un seul campus.</p>
     <div className="list">{list.map(u => (
-      <div className="row" key={u.id} style={{ flexWrap: "wrap" }}><Avatar name={u.name} />
+      <div className="row" key={u.id} style={{ flexWrap: "wrap" }}><Avatar name={u.name} photo={u.photo} person={u} />
         <span className="main-col"><div className="name">{u.name}</div><div className="meta">{u.email}</div></span>
         <select aria-label="Campus" value={pick[u.id] ?? u.campusId ?? ""} onChange={e => setPick({ ...pick, [u.id]: e.target.value })} style={{ flex: "1 1 140px" }}>
           <option value="">Choisir un campus…</option>{campuses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
@@ -77,7 +77,7 @@ function Pastors() {
   return <>
     <div className="eyebrow">Pasteur principal</div>
     <div className="list">{q.data.map(u => (
-      <div className="row" key={u.id}><Avatar name={u.name} />
+      <div className="row" key={u.id}><Avatar name={u.name} photo={u.photo} person={u} />
         <span className="main-col"><div className="name">{u.name}</div><div className="meta">{u.email}{u.active ? "" : " · désactivé"}</div></span></div>))}
       {q.data.length === 0 && <div className="empty">Pas encore de pasteur principal.</div>}</div>
     <div className="btnrow">{campusId
@@ -94,7 +94,7 @@ function Supers() {
   return <>
     <div className="eyebrow">Autres super admins</div>
     <div className="list">{list.map(u => (
-      <div className="row" key={u.id}><Avatar name={u.name} />
+      <div className="row" key={u.id}><Avatar name={u.name} photo={u.photo} person={u} />
         <span className="main-col"><div className="name">{u.name}</div><div className="meta">{u.email}{u.active ? "" : " · désactivé"}</div></span></div>))}
       {list.length === 0 && <div className="empty">Aucun autre super admin.</div>}</div>
     <div className="btnrow">{campusId
