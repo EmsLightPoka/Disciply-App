@@ -27,7 +27,7 @@ export default function Settings() {
     setBusy(true);
     const clean = (a: string[]) => a.map(x => x.trim()).filter(Boolean);
     try {
-      await saveSettings(campusId!, { ...s, formations: clean(s.formations), difficulties: clean(s.difficulties), absenceReasons: clean(s.absenceReasons), exitReasons: clean(s.exitReasons), services: clean(s.services), steps: s.steps.filter(x => x.label.trim()) });
+      await saveSettings(campusId!, { ...s, formations: clean(s.formations), difficulties: clean(s.difficulties), absenceReasons: clean(s.absenceReasons), exitReasons: clean(s.exitReasons), services: clean(s.services), steps: s.steps.filter(x => x.label.trim()), baptismDates: clean(s.baptismDates ?? []).sort() });
       toast("Réglages enregistrés");
     } catch (e) { toast(frError(e)); } finally { setBusy(false); }
   }
@@ -54,6 +54,18 @@ export default function Settings() {
         </div>))}</div>
       <div className="btnrow"><button className="btn ghost" onClick={() => { const label = "Nouvelle étape"; setS({ ...s, steps: [...s.steps, { id: `${slug(label)}-${Date.now().toString(36)}`, label, description: "" }] }); }}>Ajouter une étape</button></div>
       <p className="small">Renommer ou déplacer une étape garde les validations déjà faites. Vider le nom d'une étape la retire.</p>
+
+      <div className="eyebrow">Sessions de baptême à venir</div>
+      <div className="card">
+        <div className="list">{(s.baptismDates ?? []).map((d, i) => (
+          <div key={i} className="row" style={{ gap: 8 }}>
+            <input type="date" aria-label={`Date de la session ${i + 1}`} style={{ flex: 1, minHeight: 44, border: "1px solid var(--line)", borderRadius: 10, padding: "0 12px", background: "var(--surface)" }}
+              value={d} onChange={e => setS({ ...s, baptismDates: (s.baptismDates ?? []).map((x, j) => (j === i ? e.target.value : x)) })} />
+            <button className="btn ghost sm" style={{ flex: "none" }} aria-label="Retirer" onClick={() => setS({ ...s, baptismDates: (s.baptismDates ?? []).filter((_, j) => j !== i) })}>✕</button>
+          </div>))}</div>
+        <div className="btnrow"><button className="btn ghost" onClick={() => setS({ ...s, baptismDates: [...(s.baptismDates ?? []), ""] })}>Ajouter une date</button></div>
+        <p className="small">Ces dates s'affichent dans la liste des âmes, filtre « À baptiser », pour préparer les candidats.</p>
+      </div>
 
       <div className="eyebrow">Listes</div>
       <div className="card">

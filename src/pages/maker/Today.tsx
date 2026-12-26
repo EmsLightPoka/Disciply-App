@@ -2,7 +2,8 @@ import { Link } from "react-router-dom";
 import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import { cap, currentSunday, longDate, nextSunday, today } from "../../lib/dates";
-import { dayMonth, daysUntilBirthday, nextStep, stepCount, telHref, toConfirmPresence, toFollowUp } from "../../lib/souls";
+import { LIFE_LABEL, dayMonth, daysUntilBirthday, lifeToMark, nextStep, stepCount, telHref, toConfirmPresence, toFollowUp } from "../../lib/souls";
+import type { LifeEvent, LifeEventKind } from "../../lib/types";
 import { waLink } from "../../lib/invite";
 import { logContact } from "../../lib/api";
 import { Avatar, Dots, Loading, Top, frError, useToast } from "../../components/ui";
@@ -28,6 +29,13 @@ export default function Today() {
   const birthdays = active.filter(s => { const d = daysUntilBirthday(s.birthday); return d != null && d <= 7 && !s.noContact && s.state !== "exited"; })
     .sort((a, b) => (daysUntilBirthday(a.birthday)! - daysUntilBirthday(b.birthday)!));
   const wish = (s: typeof active[number]) => `Joyeux anniversaire ${s.name.split(" ")[0]} ! 🎉 Que Dieu te comble aujourd'hui. On pense à toi. 🙏`;
+  const lifeNews = active.map(s => ({ s, e: lifeToMark(s) })).filter((x): x is { s: typeof active[number]; e: LifeEvent } => x.e !== null);
+  const newsMsg = (s: typeof active[number], k: LifeEventKind) => { const n = s.name.split(" ")[0];
+    return k === "naissance" ? `Félicitations ${n} pour l'heureux événement ! 🎉 On se réjouit avec toi. 🙏`
+      : k === "mariage" ? `Félicitations ${n} pour ton mariage ! 🎉 Que Dieu bénisse votre foyer. 🙏`
+      : k === "deuil" ? `${n}, je pense fort à toi en ces moments difficiles. On est à tes côtés. 🙏`
+      : k === "maladie" ? `${n}, je prends de tes nouvelles. On prie pour toi et on est là si tu as besoin. 🙏`
+      : `${n}, je pense à toi aujourd'hui. Que Dieu te garde. 🙏`; };
   const absentLast = active.filter(s => attendance.get(s.id)?.get(lastSunday)?.present === false && streak(s.id) < settings.absenceThreshold);
   const toValidate = active.filter(s => { const n = stepCount(s, settings); return n > 0 && n < settings.steps.length; }).slice(0, 4);
   const first = profile?.name.split(" ")[0] ?? "";
@@ -108,6 +116,20 @@ export default function Today() {
             </Link>
             {s.phone && <a className="iconbtn" href={waLink(s.phone, wish(s))} target="_blank" rel="noreferrer" aria-label={`Souhaiter à ${s.name}`}><IChat /></a>}
           </div>); })}
+        </div>
+      </>}
+
+      {lifeNews.length > 0 && <>
+        <div className="eyebrow">💛 Prendre des nouvelles</div>
+        <div className="list">{lifeNews.map(({ s, e }) => (
+          <div className="row" key={s.id}>
+            <Avatar name={s.name} />
+            <Link to={`/ames/${s.id}`} className="main-col" style={{ textDecoration: "none", color: "inherit" }}>
+              <div className="name">{s.name}</div>
+              <div className="meta">{LIFE_LABEL[e.kind]}{e.note ? ` · ${e.note}` : ""} · {e.date.split("-").reverse().join("/")}</div>
+            </Link>
+            {s.phone && <a className="iconbtn" href={waLink(s.phone, newsMsg(s, e.kind))} target="_blank" rel="noreferrer" aria-label={`Message à ${s.name}`}><IChat /></a>}
+          </div>))}
         </div>
       </>}
 

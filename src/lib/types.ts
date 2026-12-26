@@ -68,6 +68,8 @@ export interface Settings {
   inviteCard?: InviteCard;
   /** Message au pilote et à l'hôte d'une famille d'impact. Mots : {pilote} {ame} {telephone} {quartier} {age} {jour} {fi}. */
   impactMessage?: string;
+  /** Prochaines sessions de baptême (dates AAAA-MM-JJ), pour préparer les candidats. */
+  baptismDates?: string[];
 }
 export interface InviteCard { title: string; subtitle: string; time: string; place: string; verse: string; color1: string; color2: string; accent: string; }
 
@@ -152,6 +154,10 @@ export interface HistoryEntry {
 /** Sujet de prière pour une âme, puis exaucé (avec la date et une note). */
 export interface PrayerRequest { text: string; at: string; by: string; byName?: string; answered?: { at: string; note?: string } | null; }
 
+export type LifeEventKind = "naissance" | "mariage" | "deuil" | "maladie" | "autre";
+/** Un moment de vie de l'âme (naissance, mariage, deuil, maladie…), pour prendre des nouvelles au bon moment. */
+export interface LifeEvent { kind: LifeEventKind; date: string; note?: string; at: string; by: string; byName?: string; }
+
 export interface Soul {
   id: string;
   name: string;
@@ -180,6 +186,8 @@ export interface Soul {
   birthday?: string | null;
   /** Sujets de prière de l'âme, avec suivi des exaucements. */
   prayers?: PrayerRequest[];
+  /** Moments de vie (naissance, mariage, deuil, maladie…), pour prendre des nouvelles. */
+  lifeEvents?: LifeEvent[];
   impactFamilyId?: string | null;
   /** Pilote et hôte de la FI prévenus (date). */
   impactNotifiedAt?: string;
