@@ -7,6 +7,7 @@ import { STATUS_LABEL, ageBand, formatPhone, stepCount } from "../../lib/souls";
 import { Avatar, Dots, Loading, Top } from "../../components/ui";
 import { IDownload, IPlus, ISearch } from "../../components/Icons";
 import { downloadCsv, stamp } from "../../lib/export";
+import ImportSouls from "./ImportSouls";
 
 type F = "all" | "torecall" | "alert" | "nomaker" | "nc" | "na" | "done";
 
@@ -67,7 +68,10 @@ export default function SoulsList() {
       )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, margin: "6px 2px" }}>
         <p className="small" style={{ margin: 0 }}>{list.length} âme{list.length > 1 ? "s" : ""}</p>
-        {list.length > 0 && <button className="btn ghost sm" style={{ flex: "none" }} onClick={exportCsv}><IDownload />Exporter (Excel)</button>}
+        <div className="btnrow" style={{ margin: 0, flex: "none" }}>
+          {role !== "maker" && <ImportSouls />}
+          {list.length > 0 && <button className="btn ghost sm" style={{ flex: "none" }} onClick={exportCsv}><IDownload />Exporter (Excel)</button>}
+        </div>
       </div>
       {list.length ? (
         <div className="list">{list.map(s => {
