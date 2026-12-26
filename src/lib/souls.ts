@@ -86,6 +86,12 @@ export function formatPhone(p: string): string {
   return `${n[0]} ${n.slice(1, 3)} ${n.slice(3, 5)} ${n.slice(5, 7)} ${n.slice(7, 9)}`;
 }
 
+/** La raison d'absence si elle en est vraiment une. « Autre raison » ou « Motif non indiqué » ne disent rien : null. */
+export function givenReason(r?: string | null): string | null {
+  const t = (r ?? "").trim();
+  return !t || /^(autres?( raisons?)?|(motif|raison) non indiquée?)$/i.test(t) ? null : t;
+}
+
 /** Lien d'invitation d'un groupe WhatsApp, nettoyé (sans paramètres). Null si ce n'en est pas un. */
 export function groupLink(raw: string): string | null {
   const m = raw.trim().match(/^(?:https?:\/\/)?chat\.whatsapp\.com\/(?:invite\/)?([A-Za-z0-9_-]{10,64})\/?(?:[?#].*)?$/i);

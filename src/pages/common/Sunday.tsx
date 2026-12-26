@@ -4,14 +4,15 @@ import { useScope } from "../../lib/scope";
 import { useOnline } from "../../lib/hooks";
 import { markAttendance } from "../../lib/api";
 import { cap, currentSunday, lastSundays, longDate, today } from "../../lib/dates";
-import { STATUS_LABEL } from "../../lib/souls";
+import { STATUS_LABEL, givenReason } from "../../lib/souls";
 import type { Soul } from "../../lib/types";
-import { Avatar, Loading, Sheet, Top, frError, useToast } from "../../components/ui";
+import AbsenceSheet from "../../components/AbsenceSheet";
+import { Avatar, Loading, Top, frError, useToast } from "../../components/ui";
 import { ICloud } from "../../components/Icons";
 
 /** Pointage du dimanche : un seul pointage par âme et par dimanche. */
 export default function Sunday() {
-  const { profile, settings } = useSession();
+  const { profile } = useSession();
   const { active, attendance, pending: waiting, workerName, loading } = useScope();
   const online = useOnline();
   const toast = useToast();
@@ -58,7 +59,7 @@ export default function Sunday() {
               <Avatar name={s.name} />
               <span className="main-col">
                 <div className="name">{s.name}</div>
-                <div className="meta">{isE(s) ? <span style={{ color: "var(--warn)" }}>En attente · pas encore de retour</span> : a && !a.present ? <span style={{ color: "var(--bad)" }}>Absent · {a.reason ?? "motif non indiqué"}</span> : me.role === "maker" ? STATUS_LABEL[s.status] : workerName(s.makerId)}</div>
+                <div className="meta">{isE(s) ? <span style={{ color: "var(--warn)" }}>En attente · pas encore de retour</span> : a && !a.present ? <span style={{ color: "var(--bad)" }}>Absent · {givenReason(a.reason) ?? "raison à préciser"}</span> : me.role === "maker" ? STATUS_LABEL[s.status] : workerName(s.makerId)}</div>
               </span>
               <div className="seg">
                 <button className="p" aria-pressed={a?.present === true} aria-label={`${s.name} présent`} onClick={() => mark(s, true)}>P</button>
@@ -68,13 +69,9 @@ export default function Sunday() {
             </div>);
         })}</div>)}
       {active.length > 0 && <div className="btnrow"><button className="btn ghost" onClick={allPresent}>Marquer les autres présents</button></div>}
-      <p className="small" style={{ textAlign: "center" }}>P : présent · A : absent · E : en attente (pas encore de retour). Chaque pointage est enregistré tout de suite. Les « E » se confirment au plus tard le jeudi (complément du rapport) : les rapports se mettent à jour tout seuls.</p>
+      <p className="small" style={{ textAlign: "center" }}>P : présent · A : absent, avec la raison · E : en attente (pas encore de retour). Chaque pointage est enregistré tout de suite. Les « E » se confirment au plus tard le jeudi (complément du rapport) : les rapports se mettent à jour tout seuls.</p>
 
-      {askFor && (
-        <Sheet title={`Pourquoi ${askFor.name.split(" ")[0]} est absent(e) ?`} onClose={() => setAskFor(null)}>
-          <p className="small" style={{ marginTop: 0 }}>Le motif aide à relancer la personne.</p>
-          <div className="opts">{settings.absenceReasons.map(r => <button key={r} onClick={() => { mark(askFor, false, r); setAskFor(null); }}>{r}</button>)}</div>
-        </Sheet>)}
+      {askFor && <AbsenceSheet name={askFor.name} reason={attendance.get(askFor.id)?.get(date)?.reason} onSave={r => mark(askFor, false, r)} onClose={() => setAskFor(null)} />}
     </div>
   );
 }

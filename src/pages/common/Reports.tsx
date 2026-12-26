@@ -5,11 +5,12 @@ import { useDocument, useQuery } from "../../lib/hooks";
 import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import { familyReportId, makerReportId, markAttendance, refreshFamilyReport, sendFamilyReport, submitMakerReport } from "../../lib/api";
-import { buildFamilyReport, contactsOf, countWeek } from "../../lib/report";
+import AbsenceSheet from "../../components/AbsenceSheet";
+import { absencesOf, buildFamilyReport, contactsOf, countWeek } from "../../lib/report";
 import { impactWeek } from "../../lib/impact";
 import Dashboard, { ReportShare } from "../../components/Dashboard";
 import { addDays, currentSunday, fullDate, lastSundays, today } from "../../lib/dates";
-import { isCampusAdmin, isLeader, type FamilyReport, type MakerReport, type UserProfile } from "../../lib/types";
+import { isCampusAdmin, isLeader, type FamilyReport, type MakerReport, type Soul, type UserProfile } from "../../lib/types";
 import { Avatar, Top, copyText, frError, useToast } from "../../components/ui";
 
 /** Rapport de la semaine : le faiseur l'envoie le lundi, le berger compile, le pasteur reçoit. */
@@ -69,9 +70,10 @@ function MakerView({ week }: { week: string }) {
       toast("Rapport envoyé à ton berger");
     } catch (e) { toast(frError(e)); } finally { setBusy(false); }
   }
-  const mark = (soulId: string, present: boolean) => {
-    const s = active.find(x => x.id === soulId)!;
-    markAttendance(me.id, s, week, present, present ? undefined : "Motif non indiqué").catch(e => toast(frError(e)));
+  const [askFor, setAskFor] = useState<Soul | null>(null);
+  const absences = absencesOf(active, week, attendance);
+  const mark = (s: Soul, present: boolean, reason?: string) => {
+    markAttendance(me.id, s, week, present, reason).catch(e => toast(frError(e)));
   };
   const isThursday = new Date().getDay() === 4;
 
@@ -83,10 +85,18 @@ function MakerView({ week }: { week: string }) {
     {waiting.length ? <div className="list">{waiting.map(s => (
       <div className="row" key={s.id}><Avatar name={s.name} />
         <span className="main-col"><div className="name">{s.name}</div><div className="meta">En attente : pas encore de retour</div></span>
-        <div className="seg"><button className="p" aria-label={`${s.name} présent`} onClick={() => mark(s.id, true)}>P</button><button className="a" aria-label={`${s.name} absent`} onClick={() => mark(s.id, false)}>A</button></div>
+        <div className="seg"><button className="p" aria-label={`${s.name} présent`} onClick={() => mark(s, true)}>P</button><button className="a" aria-label={`${s.name} absent`} onClick={() => setAskFor(s)}>A</button></div>
       </div>))}</div>
       : <div className="empty" style={{ padding: 14 }}>Aucune âme en attente pour ce dimanche.</div>}
     <p className="small">Le dimanche et le lundi, pointe P, A ou E (en attente). Le jeudi, confirme les « E » ici : ton rapport, celui du berger et celui du pasteur se mettent à jour tout seuls.</p>
+
+    <div className="eyebrow">Absences au culte et raisons</div>
+    <div className="list">{absences.length ? absences.map(a => (
+      <div className="row" key={a.soul.id}><Avatar name={a.soul.name} />
+        <span className="main-col"><div className="name">{a.soul.name}</div><div className="meta" style={a.reason ? undefined : { color: "var(--bad)" }}>{a.reason ?? "Raison à préciser"}</div></span>
+        <button className={"btn sm " + (a.reason ? "ghost" : "primary")} style={{ flex: "none" }} onClick={() => setAskFor(a.soul)}>{a.reason ? "Modifier" : "Préciser"}</button></div>))
+      : <div className="empty" style={{ padding: 14 }}>Aucune absence notée pour ce dimanche.</div>}</div>
+    {askFor && <AbsenceSheet name={askFor.name} reason={attendance.get(askFor.id)?.get(week)?.reason} onSave={r => mark(askFor, false, r)} onClose={() => setAskFor(null)} />}
 
     <div className="eyebrow">Suivi des appels de la semaine</div>
     <div className="list">{ct.answered.length + ct.waiting.length ? [...ct.answered, ...ct.waiting].map(s => <div className="note" key={s.id}><b style={{ fontWeight: 500 }}>{s.name}</b> · {s.lastContact!.answered ? "a répondu" : "pas encore répondu"}{s.lastContact!.text ? ` · ${s.lastContact!.text}` : ""}</div>) : <div className="empty" style={{ padding: 14 }}>Note sur la fiche de chaque âme si elle a répondu à ton appel ou ton message.</div>}</div>

@@ -74,7 +74,7 @@ export default function Today() {
         <div className="eyebrow">{lastSunday === today() ? "Absents aujourd'hui" : "Absents dimanche dernier"}</div>
         <div className="list">{absentLast.map(s => (
           <Link className="row" key={s.id} to={`/ames/${s.id}`}><Avatar name={s.name} />
-            <span className="main-col"><div className="name">{s.name}</div><div className="meta">{attendance.get(s.id)?.get(lastSunday)?.reason ?? "Motif non indiqué"}</div></span></Link>))}
+            <span className="main-col"><div className="name">{s.name}</div><div className="meta">{attendance.get(s.id)?.get(lastSunday)?.reason ?? "Raison à préciser"}</div></span></Link>))}
         </div>
       </>}
 

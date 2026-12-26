@@ -31,7 +31,7 @@ export function impactWeek(list: Soul[], week: string) {
   const absent: { name: string; reason: string }[] = [];
   for (const s of list) for (const [d, e] of Object.entries(s.impactLog ?? {})) {
     if (d < from || d > week) continue;
-    if (e.p) present++; else absent.push({ name: s.name, reason: e.r || "raison non indiquée" });
+    if (e.p) present++; else absent.push({ name: s.name, reason: e.r || "raison à préciser" });
   }
   return { present, absent };
 }

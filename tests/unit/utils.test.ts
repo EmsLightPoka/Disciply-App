@@ -109,3 +109,12 @@ describe("rencontres des familles d'impact", () => {
     expect(memberCard({ ...soul, state: "exited" })).toBeNull();
   });
 });
+
+describe("raison d'absence", () => {
+  it("un motif vide ou générique ne compte pas comme une raison", async () => {
+    const { givenReason } = await import("../../src/lib/souls");
+    for (const r of [null, "", "  ", "Autre raison", "Motif non indiqué", "raison non indiquée"]) expect(givenReason(r)).toBeNull();
+    expect(givenReason(" Malade ")).toBe("Malade");
+    expect(givenReason("Autre culte")).toBe("Autre culte");
+  });
+});

@@ -113,9 +113,9 @@ function Participation({ s }: { s: Soul }) {
     <div className="name" style={{ fontWeight: 600, marginBottom: 8 }}>Présence aux rencontres{log.length ? ` · ${here} sur ${log.length}` : ""}</div>
     {log.length === 0 ? <p className="small" style={{ margin: 0 }}>Aucune rencontre notée pour l'instant. Le pilote note chaque présence dans son rapport.</p> : <>
       <div className="pills">{[...log].reverse().map(([d, e]) => <span key={d} style={{ display: "grid", justifyItems: "center", gap: 3 }}>
-        <span className={"pill " + (e.p ? "p" : "a")} title={`${shortDate(d)} : ${e.p ? "présente" : `absente (${e.r || "raison non indiquée"})`}`}>{e.p ? "P" : "A"}</span>
+        <span className={"pill " + (e.p ? "p" : "a")} title={`${shortDate(d)} : ${e.p ? "présente" : `absente (${e.r || "raison à préciser"})`}`}>{e.p ? "P" : "A"}</span>
         <span className="small" style={{ fontSize: 11 }}>{shortDate(d)}</span></span>)}</div>
-      {missed.map(([d, e]) => <div className="small" key={d} style={{ marginTop: 6 }}>Absente le {shortDate(d)} : {e.r || "raison non indiquée"}</div>)}
+      {missed.map(([d, e]) => <div className="small" key={d} style={{ marginTop: 6 }}>Absente le {shortDate(d)} : {e.r || "raison à préciser"}</div>)}
     </>}
   </div>;
 }

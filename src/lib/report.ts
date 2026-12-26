@@ -1,5 +1,6 @@
 import type { Attendance, MakerReport, Soul, UserProfile } from "./types";
 import { addDays, fullDate } from "./dates";
+import { givenReason } from "./souls";
 import { impactWeek } from "./impact";
 
 export interface Counts { souls: number; present: number; absent: number; pending: number; notPointed: number }
@@ -13,6 +14,11 @@ export function countWeek(list: Soul[], week: string, attendance: Map<string, Ma
     else if (pending.get(s.id)?.has(week)) pend++;
   }
   return { souls: list.length, present, absent, pending: pend, notPointed: list.length - present - absent - pend };
+}
+
+/** Les absences d'un dimanche avec leur raison (null si elle n'a pas été donnée). */
+export function absencesOf(list: Soul[], week: string, attendance: Map<string, Map<string, Attendance>>) {
+  return list.flatMap(s => { const a = attendance.get(s.id)?.get(week); return a && !a.present ? [{ soul: s, reason: givenReason(a.reason) }] : []; });
 }
 
 /** Appels et messages de la semaine (du lundi au samedi suivant le dimanche, complément du jeudi compris). */
@@ -50,6 +56,7 @@ export function buildFamilyReport(o: {
     "*1. Chiffres*",
     `Âmes en suivi : ${total.souls}`,
     `Dimanche : ${line(total)}`,
+    ...absencesOf(active, week, attendance).map(a => `• ${a.soul.name} : absente au culte · ${a.reason ?? "raison à préciser"}`),
     `Nouvelles âmes reçues : ${newSouls}`,
     `Rattachées à une famille d'impact : ${withFi} sur ${total.souls}`,
     `Rencontres de famille d'impact : ${fiw.present} présences · ${fiw.absent.length} absences`,

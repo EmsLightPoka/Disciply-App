@@ -7,16 +7,17 @@ import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import { dueDay, impactReportId, lastMeetings, markMeeting, meetingDay, reportState, validateMeeting } from "../../lib/impact";
 import { IMPACT_LABEL, isCampusAdmin, type ImpactMember, type ImpactReport } from "../../lib/types";
-import { addDays, cap, longDate, shortDate, today } from "../../lib/dates";
+import { addDays, cap, longDate, today } from "../../lib/dates";
 import { telHref, waHref } from "../../lib/souls";
 import { contactsOfFi, nbPhone } from "../../components/ImpactCard";
+import AbsenceSheet from "../../components/AbsenceSheet";
 import { Avatar, Loading, Sheet, Top, frError, useToast } from "../../components/ui";
 import { IChat, IPhone } from "../../components/Icons";
 
 /** L'écran du pilote : ses âmes, le pointage de la rencontre et le rapport à valider le lendemain. Le leader l'ouvre pour chaque FI. */
 export default function ImpactGroup() {
   const { id } = useParams();
-  const { profile, campusId, settings } = useSession();
+  const { profile, campusId } = useSession();
   const { impact, impactLoading, workers } = useScope();
   const toast = useToast();
   const me = profile!;
@@ -52,7 +53,6 @@ export default function ImpactGroup() {
   const fresh = list.filter(m => m.since > addDays(today(), -8)).length;
 
   const mark = (m: Pick<ImpactMember, "id" | "name">, p: boolean, reason?: string) => { markMeeting(me.id, fi, date, m, p, reason ?? null).catch(e => toast(frError(e))); };
-  const closeAsk = () => { setAskFor(null); setOther(""); };
   async function validate(held: boolean, text: string) {
     setBusy(true);
     try { await validateMeeting(me, fi!, date, text.trim(), held); toast("Rapport validé"); setNoMeeting(false); setComment(null); setOther(""); }
@@ -79,7 +79,7 @@ export default function ImpactGroup() {
           return <div className="row" key={m.id}>
             <Avatar name={m.name} />
             <span className="main-col"><div className="name">{m.name}</div>
-              <div className="meta">{e && !e.present ? <span style={{ color: "var(--bad)" }}>Absente · {e.reason || "raison non indiquée"}</span> : m.neighborhood || "Quartier à compléter"}</div></span>
+              <div className="meta">{e && !e.present ? <span style={{ color: "var(--bad)" }}>Absente · {e.reason || "raison à préciser"}</span> : m.neighborhood || "Quartier à compléter"}</div></span>
             <div className="seg">
               <button className="p" aria-pressed={e?.present === true} aria-label={`${m.name} présente`} onClick={() => mark(m, true)}>P</button>
               <button className="a" aria-pressed={e?.present === false} aria-label={`${m.name} absente`} onClick={() => setAskFor(m)}>A</button>
@@ -128,12 +128,7 @@ export default function ImpactGroup() {
         </button>); })}</div>
       <p className="small">Rencontre chaque {meetingDay(fi.kind)}, rapport validé chaque {dueDay(fi.kind)}. Les présences apparaissent aussitôt sur la fiche de chaque âme, chez son faiseur et son berger.</p>
 
-      {askFor && <Sheet title={`Pourquoi ${askFor.name.split(" ")[0]} est absent(e) ?`} onClose={closeAsk}>
-        <p className="small" style={{ marginTop: 0 }}>Rencontre du {shortDate(date)}. Le motif aide son faiseur à la relancer.</p>
-        <div className="opts">{settings.absenceReasons.map(r => <button key={r} onClick={() => { mark(askFor, false, r); closeAsk(); }}>{r}</button>)}</div>
-        <div className="field" style={{ marginTop: 14 }}><label htmlFor="fi-r">Ou écris la raison</label><input id="fi-r" value={other} onChange={e => setOther(e.target.value)} /></div>
-        <button className="btn primary block" disabled={!other.trim()} onClick={() => { mark(askFor, false, other.trim()); closeAsk(); }}>Enregistrer cette raison</button>
-      </Sheet>}
+      {askFor && <AbsenceSheet name={askFor.name} reason={entries[askFor.id]?.reason} onSave={r => mark(askFor, false, r)} onClose={() => setAskFor(null)} />}
       {noMeeting && <Sheet title="La rencontre n'a pas eu lieu" onClose={() => { setNoMeeting(false); setOther(""); }}>
         <div className="field"><label htmlFor="fi-n">Pourquoi ?</label><input id="fi-n" value={other} onChange={e => setOther(e.target.value)} placeholder="Ex. Jour férié" /></div>
         <button className="btn primary block" disabled={busy || !other.trim()} onClick={() => validate(false, other)}>Valider le rapport</button>
