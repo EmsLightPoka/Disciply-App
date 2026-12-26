@@ -13,7 +13,8 @@ import { isCampusAdmin, isLeader } from "../../lib/types";
 import AssignSheet from "../../components/AssignSheet";
 import { SoulGroup } from "../../components/FamilyGroup";
 import { fullDate, lastSundays, shortDate, today } from "../../lib/dates";
-import { STATUS_LABEL, ageBand, dayMonth, daysUntilBirthday, formatPhone, stepCount, telHref, waHref } from "../../lib/souls";
+import { LIFE_LABEL, STATUS_LABEL, ageBand, dayMonth, daysUntilBirthday, formatPhone, stepCount, telHref, waHref } from "../../lib/souls";
+import type { LifeEventKind } from "../../lib/types";
 import { waLink } from "../../lib/invite";
 import { downloadCsv, stamp } from "../../lib/export";
 import { Avatar, Loading, Sheet, Top, frError, useToast } from "../../components/ui";
@@ -25,7 +26,7 @@ import { participation } from "../../lib/impact";
 type Modal = null | { kind: "step"; stepId: string } | { kind: "cancel"; stepId: string } | { kind: "note" } | { kind: "edit" }
   | { kind: "more" } | { kind: "assign" } | { kind: "transfer" } | { kind: "exit" } | { kind: "delete" } | { kind: "difficulty" } | { kind: "formation"; name: string }
   | { kind: "contact"; answered: boolean } | { kind: "nocontact" } | { kind: "campus" }
-  | { kind: "prayer" } | { kind: "prayerDone"; idx: number };
+  | { kind: "prayer" } | { kind: "prayerDone"; idx: number } | { kind: "life" };
 
 export default function SoulDetail() {
   const { id = "" } = useParams();
@@ -42,6 +43,7 @@ export default function SoulDetail() {
   const [date, setDate] = useState(today());
   const [detail, setDetail] = useState("");
   const [come, setCome] = useState<boolean | null>(null);
+  const [lifeKind, setLifeKind] = useState<LifeEventKind>("naissance");
 
   if (soulQ.loading) return <Loading />;
   const s = soulQ.data;
@@ -56,8 +58,16 @@ export default function SoulDetail() {
   const abs = streak(s.id);
   const bday = daysUntilBirthday(s.birthday);
   const prayers = s.prayers ?? [];
+  const lifeEvents = s.lifeEvents ?? [];
   const wishText = `Joyeux anniversaire ${s.name.split(" ")[0]} ! 🎉 Toute la famille ${familyName(s.familyId)} pense à toi aujourd'hui. Que Dieu te comble de sa paix et de ses bénédictions. 🙏`;
-  const close = () => { setModal(null); setText(""); setDetail(""); setDate(today()); setCome(null); };
+  const fn = s.name.split(" ")[0];
+  const lifeMsg = (k: LifeEventKind) => k === "naissance" ? `Félicitations ${fn} pour l'heureux événement ! 🎉 Toute la famille ${familyName(s.familyId)} se réjouit avec toi. Que Dieu bénisse ce petit trésor. 🙏`
+    : k === "mariage" ? `Félicitations ${fn} pour ton mariage ! 🎉 Que Dieu bénisse votre foyer et vous garde unis. 🙏`
+    : k === "deuil" ? `${fn}, je pense fort à toi en ces moments difficiles. Toute la famille ${familyName(s.familyId)} est à tes côtés. Que Dieu te console. 🙏`
+    : k === "maladie" ? `${fn}, je prends de tes nouvelles. J'espère que tu vas mieux, on prie pour toi et on est là si tu as besoin. 🙏`
+    : `${fn}, je pense à toi aujourd'hui. Que Dieu te garde. 🙏`;
+  const lifeLabel = (k: LifeEventKind) => k === "deuil" || k === "maladie" ? "Prendre des nouvelles" : "Féliciter";
+  const close = () => { setModal(null); setText(""); setDetail(""); setDate(today()); setCome(null); setLifeKind("naissance"); };
 
   async function run(fn: () => Promise<unknown>, ok: string, action?: { label: string; fn: () => void }) {
     setBusy(true);
@@ -221,6 +231,18 @@ export default function SoulDetail() {
         </div>
       )) : <div className="empty" style={{ padding: 16 }}>Note les sujets de prière de {s.name.split(" ")[0]}, puis reviens demander des nouvelles.</div>}</div>
 
+      <div className="eyebrow">Moments de vie <button className="btn ghost sm" style={{ flex: "none" }} onClick={() => setModal({ kind: "life" })}><IPlus />Ajouter</button></div>
+      <div className="list">{lifeEvents.length ? [...lifeEvents].map((e, i) => ({ e, i })).sort((a, b) => b.e.date.localeCompare(a.e.date)).map(({ e, i }) => (
+        <div className="row" key={i} style={{ flexWrap: "wrap" }}>
+          <span className="main-col">
+            <div className="name">{LIFE_LABEL[e.kind]}{e.note ? ` · ${e.note}` : ""}</div>
+            <div className="meta">{fullDate(e.date)}{e.byName ? ` · noté par ${e.byName}` : ""}</div>
+          </span>
+          {s.phone && !s.noContact && <a className="btn primary sm" style={{ flex: "none" }} href={waLink(s.phone, lifeMsg(e.kind))} target="_blank" rel="noreferrer"><IChat />{lifeLabel(e.kind)}</a>}
+          {s.state !== "exited" && <button className="btn ghost sm" style={{ flex: "none" }} aria-label="Retirer" onClick={() => run(() => updateSoul(uid, s.id, { lifeEvents: lifeEvents.filter((_, j) => j !== i) }), "Moment de vie retiré")}>✕</button>}
+        </div>
+      )) : <div className="empty" style={{ padding: 16 }}>Naissance, mariage, deuil, maladie… note-les pour prendre des nouvelles au bon moment.</div>}</div>
+
       <div className="eyebrow">Notes <button className="btn ghost sm" style={{ flex: "none" }} onClick={() => setModal({ kind: "note" })}><IPlus />Ajouter</button></div>
       <div className="list">{notesQ.data.length ? notesQ.data.map(n => (
         <div className="note" key={n.id}><div className="when">{n.createdAt ? n.createdAt.toDate().toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) : "À l'instant"} · {n.authorName}</div>{n.text}</div>
@@ -238,6 +260,9 @@ export default function SoulDetail() {
         {s.inviter && <><dt>Invitée par</dt><dd>{s.inviter}</dd></>}
         {s.exitReason && <><dt>Sortie</dt><dd>{s.exitReason}{s.exitDate ? ` (${shortDate(s.exitDate)})` : ""}</dd></>}
       </dl></div>
+
+      <div className="eyebrow">Confidentialité</div>
+      <p className="small" style={{ margin: "0 2px 12px" }}>Son numéro, sa photo et ses notes sont réservés au suivi. Y ont accès son faiseur, le berger et l'assistant de sa famille, le leader du campus et le pasteur principal, ainsi que le pilote ou l'hôte de sa famille d'impact pour l'y accueillir. Garde ces informations pour le suivi et ne les partage pas en dehors.</p>
 
       {s.history && s.history.length > 0 && <>
         <div className="eyebrow">Historique</div>
@@ -343,6 +368,14 @@ export default function SoulDetail() {
           <p className="small" style={{ marginTop: 0 }}>« {prayers[modal.idx]?.text} »</p>
           <div className="field"><label htmlFor="pd">Comment (facultatif)</label><input id="pd" value={text} onChange={e => setText(e.target.value)} placeholder="Ex. Elle a trouvé du travail" /></div>
           <button className="btn primary block" disabled={busy} onClick={() => run(() => updateSoul(uid, s.id, { prayers: prayers.map((p, i) => i === modal.idx ? { ...p, answered: { at: new Date().toISOString(), note: text.trim() || undefined } } : p) }), "Exaucement noté. Gloire à Dieu !")}>Marquer comme exaucé</button>
+        </Sheet>)}
+      {modal?.kind === "life" && (
+        <Sheet title={`Moment de vie pour ${fn}`} onClose={close}>
+          <div className="field"><label htmlFor="lk">Quel événement ?</label><select id="lk" value={lifeKind} onChange={e => setLifeKind(e.target.value as LifeEventKind)}>
+            {(["naissance", "mariage", "deuil", "maladie", "autre"] as LifeEventKind[]).map(k => <option key={k} value={k}>{LIFE_LABEL[k]}</option>)}</select></div>
+          <div className="field"><label htmlFor="ld">Date</label><input id="ld" type="date" value={date} onChange={e => setDate(e.target.value)} /></div>
+          <div className="field"><label htmlFor="ln">Précision (facultatif)</label><input id="ln" value={text} onChange={e => setText(e.target.value)} placeholder="Ex. Naissance de sa fille, décès de son père…" /></div>
+          <button className="btn primary block" disabled={busy} onClick={() => run(() => updateSoul(uid, s.id, { lifeEvents: [...lifeEvents, { kind: lifeKind, date, note: text.trim() || undefined, at: new Date().toISOString(), by: uid, byName: me.name }] }), "Moment de vie enregistré")}>Enregistrer</button>
         </Sheet>)}
       {modal?.kind === "campus" && <CampusTransfer s={s} onClose={close} />}
       {me.role === "maker" && s.makerId !== uid && <p className="small"><Link to="/ames">Retour à mes âmes</Link></p>}

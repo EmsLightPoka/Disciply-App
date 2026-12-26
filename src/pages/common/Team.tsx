@@ -10,7 +10,7 @@ import { waLink } from "../../lib/invite";
 import { stepCount } from "../../lib/souls";
 import { ROLE_LABEL, isCampusAdmin, type Invitation, type Role, type Soul, type UserProfile } from "../../lib/types";
 import { Avatar, BigPhoto, Sheet, Top, copyText, frError, shareText, useToast } from "../../components/ui";
-import { IPlus } from "../../components/Icons";
+import { IChat, IPlus } from "../../components/Icons";
 
 export default function Team() {
   const { profile, families, familyName, settings, campusId, campus, isFirst } = useSession();
@@ -41,6 +41,18 @@ export default function Team() {
     for (const s of active.filter(x => x.makerId === id)) for (const a of attendance.get(s.id)?.values() ?? []) { n++; if (a.present) p++; }
     return n ? Math.round((p / n) * 100) : null;
   };
+  // Assiduité : part des âmes du faiseur (hors « ne plus contacter ») suivies dans les 7 derniers jours. null si moins de 3 âmes.
+  const upToDate = (id: string) => {
+    const mine = active.filter(s => s.makerId === id && !s.noContact);
+    if (mine.length < 3) return null;
+    const ok = mine.filter(s => s.lastContact && Date.now() - new Date(s.lastContact.at).getTime() < 7 * 864e5).length;
+    return Math.round((ok / mine.length) * 100);
+  };
+  const stars = (isAdmin || isShepherd)
+    ? list.filter(w => w.active && (w.role === "maker" || w.role === "assistant")).map(w => ({ w, a: upToDate(w.id) }))
+      .filter(x => x.a !== null && x.a >= 70).sort((a, b) => b.a! - a.a!).slice(0, 3)
+    : [];
+  const bravo = (name: string, a: number) => `Bravo ${name.split(" ")[0]} ! Tu as gardé le contact avec ${a} % de tes âmes cette semaine. Merci pour ta fidélité dans le suivi, continue comme ça 🙏`;
   const shareMsg = (inv: { id: string; name: string }) => `Bonjour ${inv.name}, tu es invité(e) sur Disciply, l'app de suivi des âmes de ${campus?.name ?? settings.churchName}. Crée ton compte avec ce lien : ${inviteLink(inv.id)}`;
 
   return (
@@ -57,6 +69,16 @@ export default function Team() {
             <span className="main-col"><div className="name">{i.name}</div><div className="meta">{ROLE_LABEL[i.role]} · {i.familyName ?? i.impactFamilyName ?? (i.campusName ? `Campus ${i.campusName}` : "Tout le campus")} · {i.email}</div></span>
             <button className="btn ghost sm" style={{ flex: "none" }} onClick={() => shareText(shareMsg(i), toast)}>Envoyer</button>
             <button className="btn ghost sm" style={{ flex: "none" }} aria-label={`Supprimer l'invitation de ${i.name}`} onClick={() => deleteDoc(doc(db, "invitations", i.id)).then(() => toast("Invitation supprimée")).catch(e => toast(frError(e)))}>✕</button>
+          </div>))}</div>
+      </>}
+
+      {stars.length > 0 && <>
+        <div className="eyebrow">👏 Faiseurs les plus assidus cette semaine</div>
+        <div className="list">{stars.map(({ w, a }) => (
+          <div className="row" key={w.id}>
+            <Avatar name={w.name} photo={w.photo} person={w} />
+            <span className="main-col"><div className="name">{w.name}</div><div className="meta">Suivi à jour : {a} % de ses âmes contactées</div></span>
+            {w.phone && <a className="btn ghost sm" style={{ flex: "none" }} href={waLink(w.phone, bravo(w.name, a!))} target="_blank" rel="noreferrer"><IChat />Féliciter</a>}
           </div>))}</div>
       </>}
 

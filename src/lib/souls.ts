@@ -1,4 +1,4 @@
-import type { Attendance, Settings, Soul } from "./types";
+import type { Attendance, LifeEvent, LifeEventKind, Settings, Soul } from "./types";
 import { lastSundays } from "./dates";
 
 export const stepCount = (s: Soul, settings: Settings) => settings.steps.filter(st => s.steps?.[st.id]).length;
@@ -131,8 +131,21 @@ export function toConfirmPresence(s: Soul): boolean {
   return true;
 }
 
-/** Nouvelle âme à appeler dans les premiers jours (reçue récemment, pas encore jointe). */
-export function toFollowUp(s: Soul, days = 4): boolean {
+export const LIFE_LABEL: Record<LifeEventKind, string> = { naissance: "Naissance", mariage: "Mariage", deuil: "Deuil", maladie: "Maladie", autre: "Moment de vie" };
+
+/** Moment de vie à marquer : le plus proche dont la date tombe dans les 7 jours à venir ou les 14 derniers jours. */
+export function lifeToMark(s: Soul, aheadDays = 7, pastDays = 14): LifeEvent | null {
+  if (s.noContact || !s.lifeEvents?.length) return null;
+  const now = Date.now();
+  const near = s.lifeEvents
+    .map(e => ({ e, d: (new Date(e.date + "T00:00:00").getTime() - now) / 864e5 }))
+    .filter(x => x.d <= aheadDays && x.d >= -pastDays)
+    .sort((a, b) => Math.abs(a.d) - Math.abs(b.d));
+  return near[0]?.e ?? null;
+}
+
+/** Nouvelle âme à appeler dans les 72 premières heures (reçue récemment, pas encore jointe). */
+export function toFollowUp(s: Soul, days = 3): boolean {
   if (s.noContact || s.state !== "active") return false;
   if (!s.arrivalDate) return false;
   const arrived = new Date(s.arrivalDate + "T00:00:00").getTime();

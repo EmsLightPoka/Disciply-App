@@ -2,7 +2,8 @@ import { impactWeek, lastMeetings, memberCard, participation, reportState, sameC
 import type { Soul } from "../../src/lib/types";
 import { clampCrop, cropRect } from "../../src/lib/photo";
 import { describe, it, expect } from "vitest";
-import { groupLink, nationalPhone, samePhone, phoneError, formatPhone, daysUntilBirthday } from "../../src/lib/souls";
+import { groupLink, nationalPhone, samePhone, phoneError, formatPhone, daysUntilBirthday, lifeToMark } from "../../src/lib/souls";
+import type { Soul } from "../../src/lib/types";
 import { parseCsv, pick } from "../../src/lib/export";
 
 describe("anniversaire", () => {
@@ -20,6 +21,23 @@ describe("anniversaire", () => {
     expect(daysUntilBirthday(null)).toBeNull();
     expect(daysUntilBirthday("")).toBeNull();
     expect(daysUntilBirthday("pas une date")).toBeNull();
+  });
+});
+
+describe("moments de vie", () => {
+  const iso = (offsetDays: number) => { const d = new Date(); d.setDate(d.getDate() + offsetDays); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const soul = (lifeEvents: Soul["lifeEvents"], noContact = false) => ({ lifeEvents, noContact: noContact ? { at: "", by: "" } : undefined } as unknown as Soul);
+  it("signale un événement récent ou proche", () => {
+    expect(lifeToMark(soul([{ kind: "deuil", date: iso(-3), at: "", by: "u" }]))?.kind).toBe("deuil");
+    expect(lifeToMark(soul([{ kind: "mariage", date: iso(5), at: "", by: "u" }]))?.kind).toBe("mariage");
+  });
+  it("ignore un événement trop ancien ou trop lointain", () => {
+    expect(lifeToMark(soul([{ kind: "naissance", date: iso(-30), at: "", by: "u" }]))).toBeNull();
+    expect(lifeToMark(soul([{ kind: "naissance", date: iso(30), at: "", by: "u" }]))).toBeNull();
+  });
+  it("rien si pas d'événement ou si « ne plus contacter »", () => {
+    expect(lifeToMark(soul([]))).toBeNull();
+    expect(lifeToMark(soul([{ kind: "deuil", date: iso(0), at: "", by: "u" }], true))).toBeNull();
   });
 });
 
