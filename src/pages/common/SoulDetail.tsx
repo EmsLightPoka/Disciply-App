@@ -262,7 +262,7 @@ export default function SoulDetail() {
       </dl></div>
 
       <div className="eyebrow">Confidentialité</div>
-      <p className="small" style={{ margin: "0 2px 12px" }}>Son numéro, sa photo et ses notes sont réservés au suivi. Y ont accès son faiseur, le berger et l'assistant de sa famille, le leader du campus et le pasteur principal, ainsi que le pilote ou l'hôte de sa famille d'impact pour l'y accueillir. Garde ces informations pour le suivi et ne les partage pas en dehors.</p>
+      <p className="small" style={{ margin: "0 2px 12px" }}>Son numéro, sa photo et ses notes sont réservés au suivi. Y ont accès son faiseur, le berger et l'assistant de sa famille, le leader du campus et le pasteur principal. Le pilote de sa famille d'impact voit seulement son nom, son contact, son quartier et son âge, pour l'accueillir. Garde ces informations pour le suivi et ne les partage pas en dehors.</p>
 
       {s.history && s.history.length > 0 && <>
         <div className="eyebrow">Historique</div>
