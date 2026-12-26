@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { IBack, IBell } from "./Icons";
+import { IBack, IBell, ISearch } from "./Icons";
 import { useSession } from "../lib/session";
 import { useScope } from "../lib/scope";
 import { initials } from "../lib/souls";
+import { STATUS_LABEL } from "../lib/souls";
 
 // ---------- Toast ----------
 const ToastCtx = createContext<(msg: string) => void>(() => {});
@@ -51,6 +52,7 @@ export function Top({ title, sub, back, right, kicker }: { title: string; sub?: 
           : <span className="ctx">{admin ? <>{profile?.role === "master" ? "Super admin" : profile?.role === "pastor" ? "Pasteur principal" : "Leader"} · <b>{glob && loc.pathname === "/campus" ? "Tous les campus" : campus?.name ?? "Aucun campus"}</b></> : <><b>{myFamily ? `Famille ${myFamily.name}` : "Sans famille"}</b>{campus ? ` · ${campus.name}` : ""}</>}</span>}
         <span className="hd-tools">
           {!title && right}
+          {profile && <QuickSearch />}
           <Link to="/notifications" className="hd-btn" aria-label={`Notifications${unread ? `, ${unread} non lues` : ""}`}><IBell />{unread > 0 && <span className="hd-dot" />}</Link>
           {profile && <Link to="/profil" className="me" aria-label="Mon profil">{initials(profile.name)}</Link>}
         </span>
@@ -66,11 +68,81 @@ export function Top({ title, sub, back, right, kicker }: { title: string; sub?: 
   );
 }
 
+/** Recherche globale, accessible depuis l'en-tête de tous les écrans : âmes, et pour les responsables aussi familles et ouvriers. */
+function QuickSearch() {
+  const nav = useNavigate();
+  const { profile, families, familyName } = useSession();
+  const { active, workers, workerName } = useScope();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (open) setTimeout(() => inputRef.current?.focus(), 60); }, [open]);
+  const close = () => { setOpen(false); setQ(""); };
+  const go = (to: string) => { close(); nav(to); };
+
+  const admin = profile?.role === "admin" || profile?.role === "master" || profile?.role === "pastor";
+  const isMaker = profile?.role === "maker";
+  const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const term = norm(q.trim());
+  const souls = term ? active.filter(s => norm(s.name + " " + s.phone + " " + s.neighborhood).includes(term)).slice(0, 8) : [];
+  const fams = term && admin ? families.filter(f => norm(f.name).includes(term)).slice(0, 5) : [];
+  const ws = term && !isMaker ? workers.filter(w => w.role === "maker" && norm(w.name).includes(term)).slice(0, 5) : [];
+  const empty = term && !souls.length && !fams.length && !ws.length;
+
+  return (
+    <>
+      <button className="hd-btn" aria-label="Rechercher" onClick={() => setOpen(true)}><ISearch /></button>
+      {open && (
+        <Sheet title="Rechercher" onClose={close}>
+          <label className="search" style={{ marginBottom: 12 }}><ISearch /><input ref={inputRef} value={q} onChange={e => setQ(e.target.value)} placeholder="Un nom, un téléphone, un quartier, une famille…" aria-label="Rechercher" /></label>
+          {!term && <p className="small" style={{ margin: "0 2px" }}>Tape pour chercher une âme{!isMaker ? ", une famille ou un faiseur" : ""} partout dans l'application.</p>}
+          {empty && <div className="empty">Aucun résultat pour « {q.trim()} ».</div>}
+          {souls.length > 0 && <>
+            <div className="eyebrow" style={{ marginTop: 10 }}>Âmes</div>
+            <div className="list">{souls.map(s => (
+              <button className="row" key={s.id} onClick={() => go(`/ames/${s.id}`)}>
+                <Avatar name={s.name} />
+                <span className="main-col"><div className="name">{s.name}</div><div className="meta"><span className={"chip " + s.status.toLowerCase()}>{STATUS_LABEL[s.status]}</span>{!isMaker && <span>{workerName(s.makerId)}</span>}{admin && <span>· {familyName(s.familyId)}</span>}</div></span>
+              </button>))}</div>
+          </>}
+          {fams.length > 0 && <>
+            <div className="eyebrow" style={{ marginTop: 10 }}>Familles</div>
+            <div className="list">{fams.map(f => (
+              <button className="row" key={f.id} onClick={() => go(`/ames?famille=${f.id}`)}>
+                <Avatar name={f.name} />
+                <span className="main-col"><div className="name">Famille {f.name}</div><div className="meta">Voir ses âmes</div></span>
+              </button>))}</div>
+          </>}
+          {ws.length > 0 && <>
+            <div className="eyebrow" style={{ marginTop: 10 }}>Faiseurs</div>
+            <div className="list">{ws.map(w => (
+              <button className="row" key={w.id} onClick={() => go(`/ames?faiseur=${w.id}`)}>
+                <Avatar name={w.name} />
+                <span className="main-col"><div className="name">{w.name}</div><div className="meta">Voir ses âmes</div></span>
+              </button>))}</div>
+          </>}
+        </Sheet>
+      )}
+    </>
+  );
+}
+
 export const Avatar = ({ name, lg }: { name: string; lg?: boolean }) => <span className={"av" + (lg ? " lg" : "")} aria-hidden="true">{initials(name)}</span>;
 export const Dots = ({ n, total }: { n: number; total: number }) => (
   <span className="dots" aria-label={`${n} étapes sur ${total}`}>{Array.from({ length: total }, (_, i) => <i key={i} className={i < n ? "on" : ""} />)}</span>
 );
-export const Loading = ({ label = "Chargement…" }: { label?: string }) => <div className="loading">{label}</div>;
+/** Écran de chargement : des lignes « squelettes » qui scintillent, le temps que les données arrivent. */
+export const Loading = ({ label = "Chargement…", rows = 5 }: { label?: string; rows?: number }) => (
+  <div className="skel-page" role="status" aria-busy="true">
+    <span className="sr-only">{label}</span>
+    {Array.from({ length: rows }, (_, i) => (
+      <div className="skel-row" key={i} aria-hidden="true">
+        <span className="skel-av" />
+        <span className="skel-lines"><span className="skel-l skel-l1" /><span className="skel-l skel-l2" /></span>
+      </div>
+    ))}
+  </div>
+);
 export const Logo = ({ width }: { width?: number }) => (
   <>
     <img className="light-only" src="/logo-color.png" alt="Disciply" style={{ width }} />
