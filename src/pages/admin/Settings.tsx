@@ -69,6 +69,8 @@ export default function Settings() {
           <span className="hint">Mots remplacés automatiquement : {"{prenom} {jour} {heure} {lieu} {eglise} {faiseur}"}. Exemple : « {inviteText(s, "Grâce Mballa", "Paul Owona")} »</span></div>
         <div className="field"><label htmlFor="pm">Message au pilote et à l'hôte d'une famille d'impact</label><textarea id="pm" value={s.impactMessage ?? DEFAULT_SETTINGS.impactMessage} onChange={e => setS({ ...s, impactMessage: e.target.value })} />
           <span className="hint">Mots : {"{pilote} {ame} {telephone} {quartier} {age} {jour} {fi}"}</span></div>
+        <div className="field"><label htmlFor="ps">Message à l'âme avec le numéro de son pilote</label><textarea id="ps" value={s.impactSoulMessage ?? DEFAULT_SETTINGS.impactSoulMessage} onChange={e => setS({ ...s, impactSoulMessage: e.target.value })} />
+          <span className="hint">Mots : {"{prenom} {fi} {jour} {adresse} {contacts} {eglise}"}. {"{contacts}"} donne le nom et le numéro du pilote et du copilote.</span></div>
       </div>
 
       <div className="eyebrow">Billet d'invitation, aux couleurs de l'église</div>

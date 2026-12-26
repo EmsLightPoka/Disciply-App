@@ -297,3 +297,81 @@ describe("invitation et création de compte", () => {
     await assertSucceeds(deleteDoc(doc(as("pasteur"), "souls/s1")));
   });
 });
+
+describe("familles d'impact : pilote et copilote", () => {
+  const card = (o: object = {}) => ({ campusId: "yde", impactFamilyId: "fi1", name: "A", phone: "695000000", gender: "F", age: 30, neighborhood: "Bastos", since: "2026-12-01", noContact: false, ...o });
+  const rep = (fi = "fi1", date = "2026-12-24") => ({ campusId: "yde", impactFamilyId: fi, date, held: true });
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "users/pilote"), { ...u("pilot", "yde", null), email: "pilote@x.cm", impactFamilyId: "fi1" });
+      await setDoc(doc(db, "users/pilote2"), { ...u("pilot", "yde", null), email: "pilote2@x.cm", impactFamilyId: "fi2" });
+      await setDoc(doc(db, "users/sansfi"), { ...u("pilot", "yde", null), email: "sansfi@x.cm" });
+      await updateDoc(doc(db, "users/eric"), { impactFamilyId: "fi1" });
+      await updateDoc(doc(db, "souls/s1"), { impactFamilyId: "fi1" });
+      await setDoc(doc(db, "impactMembers/s1"), card());
+    });
+  });
+  it("le pilote voit la carte de ses âmes, jamais leur fiche ni celles d'une autre FI", async () => {
+    const list = (id: string, fi: string) => getDocs(query(collection(as(id), "impactMembers"), where("campusId", "==", "yde"), where("impactFamilyId", "==", fi)));
+    for (const id of ["pilote", "eric", "pasteur"]) await assertSucceeds(list(id, "fi1"));
+    for (const id of ["pilote2", "sansfi", "paul", "pasteurdla"]) await assertFails(list(id, "fi1"));
+    await assertFails(getDoc(doc(as("pilote"), "souls/s1")));
+    await assertFails(getDocs(collection(as("pilote"), "souls/s1/notes")));
+    await assertFails(getDocs(query(collection(as("pilote"), "users"), where("campusId", "==", "yde"), where("familyId", "==", null))));
+  });
+  it("le pilote note la présence sur la fiche, et rien d'autre", async () => {
+    const entry = { p: false, r: "Malade", fi: "fi1" };
+    await assertSucceeds(updateDoc(doc(as("pilote"), "souls/s1"), { "impactLog.2026-12-24": entry, updatedBy: "pilote" }));
+    await assertSucceeds(updateDoc(doc(as("eric"), "souls/s1"), { "impactLog.2026-12-17": entry }));
+    await assertFails(updateDoc(doc(as("pilote"), "souls/s1"), { impactLog: {} }));
+    await assertFails(updateDoc(doc(as("pilote"), "souls/s1"), { "impactLog.2026-12-24": entry, phone: "1" }));
+    await assertFails(updateDoc(doc(as("pilote2"), "souls/s1"), { "impactLog.2026-12-24": entry }));
+    // Une âme sans FI n'est pas ouverte à un pilote sans FI.
+    await assertFails(updateDoc(doc(as("sansfi"), "souls/s2"), { "impactLog.2026-12-24": entry }));
+  });
+  it("le rapport : écrit par le pilote de la FI, lu par lui et le leader", async () => {
+    await assertSucceeds(getDoc(doc(as("pilote"), "impactReports/2026-12-24_fi1")));
+    await assertSucceeds(setDoc(doc(as("pilote"), "impactReports/2026-12-24_fi1"), rep()));
+    await assertFails(setDoc(doc(as("pilote"), "impactReports/2026-12-24_fi2"), rep("fi2")));
+    await assertFails(setDoc(doc(as("pilote"), "impactReports/autre"), rep()));
+    await assertFails(setDoc(doc(as("grace"), "impactReports/2026-12-24_fi1"), rep()));
+    await assertSucceeds(getDoc(doc(as("pasteur"), "impactReports/2026-12-24_fi1")));
+    await assertSucceeds(getDocs(query(collection(as("pasteur"), "impactReports"), where("campusId", "==", "yde"), where("date", "in", ["2026-12-24", "2026-12-22"]))));
+    await assertFails(getDoc(doc(as("pilote2"), "impactReports/2026-12-24_fi1")));
+    await assertFails(getDoc(doc(as("pasteurdla"), "impactReports/2026-12-24_fi1")));
+  });
+  it("le faiseur attribue une FI à son âme : fiche et carte ensemble, cohérentes", async () => {
+    const { writeBatch } = await import("firebase/firestore");
+    const go = (fiSoul: string | null, c: object | null, id = "s1", who = "grace") => {
+      const db = as(who); const b = writeBatch(db as never);
+      b.update(doc(db, `souls/${id}`), { impactFamilyId: fiSoul });
+      if (c) b.set(doc(db, `impactMembers/${id}`), c); else b.delete(doc(db, `impactMembers/${id}`));
+      return b.commit();
+    };
+    await assertSucceeds(go("fi2", card({ impactFamilyId: "fi2" })));
+    await assertFails(go("fi2", card({ impactFamilyId: "fi1" })));
+    await assertFails(go("fi2", card({ impactFamilyId: "fi2", difficulty: "secret" })));
+    await assertFails(go("fi2", card({ impactFamilyId: "fi2" }), "s2"));
+    await assertSucceeds(go(null, null));
+    // L'âme qu'elle vient d'enregistrer, et un berger pour sa famille.
+    await assertSucceeds(go("fi2", card({ impactFamilyId: "fi2" }), "pool"));
+    await assertSucceeds(go("fi2", card({ impactFamilyId: "fi2" }), "s2", "berger"));
+    await assertSucceeds(go("fi2", card({ impactFamilyId: "fi2" }), "s1", "pp"));
+  });
+  it("personne ne se nomme pilote soi-même ni par une invitation détournée", async () => {
+    await assertFails(updateDoc(doc(as("grace"), "users/grace"), { impactFamilyId: "fi1" }));
+    await assertSucceeds(updateDoc(doc(as("pasteur"), "users/grace"), { impactFamilyId: "fi1" }));
+    const inv = { campusId: "yde", name: "P", email: "p@x.cm", familyId: null, usedBy: null, role: "pilot", impactFamilyId: "fi1" };
+    await assertSucceeds(setDoc(doc(as("pasteur"), "invitations/p1"), inv));
+    await assertFails(setDoc(doc(as("berger"), "invitations/p2"), inv));
+    await assertFails(setDoc(doc(as("berger"), "invitations/p3"), { ...inv, role: "maker", familyId: "amour" }));
+    const { writeBatch } = await import("firebase/firestore");
+    const db = env.authenticatedContext("neuf", { email: "p@x.cm" }).firestore();
+    const join = (fi: string) => { const b = writeBatch(db as never);
+      b.set(doc(db, "users/neuf"), { name: "P", email: "p@x.cm", role: "pilot", campusId: "yde", familyId: null, active: true, inviteId: "p1", impactFamilyId: fi });
+      b.update(doc(db, "invitations/p1"), { usedBy: "neuf", usedAt: Timestamp.now() }); return b.commit(); };
+    await assertFails(join("fi2"));
+    await assertSucceeds(join("fi1"));
+  });
+});

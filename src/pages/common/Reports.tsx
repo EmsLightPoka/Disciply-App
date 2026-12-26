@@ -6,6 +6,7 @@ import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import { familyReportId, makerReportId, markAttendance, refreshFamilyReport, sendFamilyReport, submitMakerReport } from "../../lib/api";
 import { buildFamilyReport, contactsOf, countWeek } from "../../lib/report";
+import { impactWeek } from "../../lib/impact";
 import Dashboard, { ReportShare } from "../../components/Dashboard";
 import { addDays, currentSunday, fullDate, lastSundays, today } from "../../lib/dates";
 import { isCampusAdmin, isLeader, type FamilyReport, type MakerReport, type UserProfile } from "../../lib/types";
@@ -49,6 +50,7 @@ function MakerView({ week }: { week: string }) {
   }, [active, attendance, pending, week]);
   const waiting = active.filter(s => pending.get(s.id)?.has(week));
   const ct = contactsOf(active, week);
+  const fiw = impactWeek(active, week);
   const base = { campusId: campusId!, familyId: me.familyId!, makerId: me.id, makerName: me.name, week };
 
   // Complément : dès qu'un « E » est confirmé, le rapport déjà envoyé se met à jour tout seul.
@@ -75,7 +77,7 @@ function MakerView({ week }: { week: string }) {
 
   return <>
     {sent.data && <div className="success">Rapport envoyé{sent.data.submittedAt ? ` le ${sent.data.submittedAt.toDate().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}` : ""}{sent.data.complementAt ? `, complété le ${sent.data.complementAt.toDate().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}` : ""}. Il se met à jour tout seul quand tu confirmes une présence.</div>}
-    <Dashboard d={{ ...r, withFi: active.filter(s => s.impactFamilyId).length, answered: ct.answered.length, contacted: ct.answered.length + ct.waiting.length }} />
+    <Dashboard d={{ ...r, withFi: active.filter(s => s.impactFamilyId).length, fiPresent: fiw.present, fiAbsent: fiw.absent.length, answered: ct.answered.length, contacted: ct.answered.length + ct.waiting.length }} />
 
     <div className="eyebrow">Complément du jeudi{isThursday ? " · c'est aujourd'hui" : ""}</div>
     {waiting.length ? <div className="list">{waiting.map(s => (
@@ -88,6 +90,12 @@ function MakerView({ week }: { week: string }) {
 
     <div className="eyebrow">Suivi des appels de la semaine</div>
     <div className="list">{ct.answered.length + ct.waiting.length ? [...ct.answered, ...ct.waiting].map(s => <div className="note" key={s.id}><b style={{ fontWeight: 500 }}>{s.name}</b> · {s.lastContact!.answered ? "a répondu" : "pas encore répondu"}{s.lastContact!.text ? ` · ${s.lastContact!.text}` : ""}</div>) : <div className="empty" style={{ padding: 14 }}>Note sur la fiche de chaque âme si elle a répondu à ton appel ou ton message.</div>}</div>
+
+    <div className="eyebrow">Famille d'impact · rencontres de la semaine</div>
+    <div className="list">{fiw.present + fiw.absent.length ? <>
+      <div className="note">{fiw.present} présence{fiw.present > 1 ? "s" : ""} · {fiw.absent.length} absence{fiw.absent.length > 1 ? "s" : ""}</div>
+      {fiw.absent.map((a, i) => <div className="note" key={i}><b style={{ fontWeight: 500 }}>{a.name}</b> · absente : {a.reason}</div>)}</>
+      : <div className="empty" style={{ padding: 14 }}>Aucune présence notée par les pilotes cette semaine.</div>}</div>
 
     <div className="eyebrow">Difficultés signalées</div>
     <div className="list">{r.difficulties.length ? r.difficulties.map(d => <div className="note" key={d.soulName}><b style={{ fontWeight: 500 }}>{d.soulName}</b> · {d.text}</div>) : <div className="empty" style={{ padding: 14 }}>Aucune. Signale une difficulté depuis la fiche de l'âme.</div>}</div>
@@ -171,8 +179,8 @@ function PastorView({ week }: { week: string }) {
   });
   const sentList = live.filter(x => x.fr);
   const missing = live.filter(x => !x.fr).map(x => x.f.name);
-  const total = live.reduce((a, x) => ({ souls: a.souls + x.totals.souls, present: a.present + x.totals.present, absent: a.absent + x.totals.absent, pending: a.pending + x.totals.pending, notPointed: a.notPointed + x.totals.notPointed, newSouls: a.newSouls + x.totals.newSouls, withFi: a.withFi + x.totals.withFi, answered: a.answered + x.totals.answered, contacted: a.contacted + x.totals.contacted, reports: a.reports + x.totals.reports, makers: a.makers + x.totals.makers }),
-    { souls: 0, present: 0, absent: 0, pending: 0, notPointed: 0, newSouls: 0, withFi: 0, answered: 0, contacted: 0, reports: 0, makers: 0 });
+  const total = live.reduce((a, x) => ({ souls: a.souls + x.totals.souls, present: a.present + x.totals.present, absent: a.absent + x.totals.absent, pending: a.pending + x.totals.pending, notPointed: a.notPointed + x.totals.notPointed, newSouls: a.newSouls + x.totals.newSouls, withFi: a.withFi + x.totals.withFi, fiPresent: a.fiPresent + x.totals.fiPresent, fiAbsent: a.fiAbsent + x.totals.fiAbsent, answered: a.answered + x.totals.answered, contacted: a.contacted + x.totals.contacted, reports: a.reports + x.totals.reports, makers: a.makers + x.totals.makers }),
+    { souls: 0, present: 0, absent: 0, pending: 0, notPointed: 0, newSouls: 0, withFi: 0, fiPresent: 0, fiAbsent: 0, answered: 0, contacted: 0, reports: 0, makers: 0 });
   const all = sentList.map(x => x.text).join("\n\n────────\n\n");
   void toast; void today;
 

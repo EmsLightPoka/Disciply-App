@@ -1,5 +1,6 @@
 import type { Attendance, MakerReport, Soul, UserProfile } from "./types";
 import { addDays, fullDate } from "./dates";
+import { impactWeek } from "./impact";
 
 export interface Counts { souls: number; present: number; absent: number; pending: number; notPointed: number }
 
@@ -35,6 +36,7 @@ export function buildFamilyReport(o: {
   const { week, active, attendance, pending } = o;
   const total = countWeek(active, week, attendance, pending);
   const ct = contactsOf(active, week);
+  const fiw = impactWeek(active, week);
   const withFi = active.filter(s => s.impactFamilyId).length;
   const newSouls = o.souls.filter(s => s.arrivalDate >= addDays(week, -6) && s.arrivalDate <= week).length;
   const got = new Map(o.reports.map(r => [r.makerId, r]));
@@ -50,6 +52,8 @@ export function buildFamilyReport(o: {
     `Dimanche : ${line(total)}`,
     `Nouvelles âmes reçues : ${newSouls}`,
     `Rattachées à une famille d'impact : ${withFi} sur ${total.souls}`,
+    `Rencontres de famille d'impact : ${fiw.present} présences · ${fiw.absent.length} absences`,
+    ...fiw.absent.map(a => `• ${a.name} : absente en famille d'impact · ${a.reason}`),
     `Appels et messages : ${ct.answered.length} ont répondu · ${ct.waiting.length} pas encore`,
     `Rapports reçus : ${o.reports.length} sur ${o.makers.length} faiseurs`, "",
     "*2. Par faiseur*",
@@ -59,5 +63,5 @@ export function buildFamilyReport(o: {
     "*5. Formations*", ...(forms.length ? forms : ["Aucune formation en cours"]),
     ...(o.comment ? ["", "*6. Mot du berger*", o.comment] : [])
   ].join("\n");
-  return { text, totals: { ...total, newSouls, reports: o.reports.length, makers: o.makers.length, withFi, answered: ct.answered.length, contacted: ct.answered.length + ct.waiting.length } };
+  return { text, totals: { ...total, newSouls, reports: o.reports.length, makers: o.makers.length, withFi, fiPresent: fiw.present, fiAbsent: fiw.absent.length, answered: ct.answered.length, contacted: ct.answered.length + ct.waiting.length } };
 }

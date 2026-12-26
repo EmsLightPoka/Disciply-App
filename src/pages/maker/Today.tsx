@@ -5,6 +5,7 @@ import { cap, currentSunday, longDate, nextSunday, today } from "../../lib/dates
 import { nextStep, stepCount, telHref } from "../../lib/souls";
 import { Avatar, Dots, Loading, Top } from "../../components/ui";
 import { ICal, IPhone, IPlus } from "../../components/Icons";
+import PilotReminder from "../../components/PilotReminder";
 import { StatTiles, useMyFamilyStats } from "../../components/FamilyView";
 
 export default function Today() {
@@ -39,6 +40,9 @@ export default function Today() {
         <span className="small">Un message WhatsApp ou SMS, avec le billet d'invitation en image.</span>
         <Link to="/invitations" className="btn grad" style={{ alignSelf: "flex-start" }}>Envoyer les invitations</Link>
       </div> : <Link to="/invitations" className="row" style={{ marginTop: 12 }}><span className="main-col"><div className="name">Invitations au culte</div><div className="meta">À envoyer chaque samedi matin</div></span><span aria-hidden="true">›</span></Link>}
+
+      <PilotReminder />
+      <Link to="/familles-impact" className="row" style={{ marginTop: 12 }}><span className="main-col"><div className="name">Familles d'impact</div><div className="meta">{active.filter(s => s.impactFamilyId).length} de tes {active.length} âmes rattachées</div></span><span aria-hidden="true">›</span></Link>
 
       {famStats && <>
         <div className="eyebrow">Ma famille{myFamily ? ` · ${myFamily.name}` : ""}</div>

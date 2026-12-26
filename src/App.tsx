@@ -33,10 +33,11 @@ const Campuses = lazy(() => import("./pages/admin/Campuses"));
 const Archives = lazy(() => import("./pages/common/Archives"));
 const FamilyDetail = lazy(() => import("./pages/admin/FamilyDetail"));
 const ImpactFamilies = lazy(() => import("./pages/admin/ImpactFamilies"));
+const ImpactGroup = lazy(() => import("./pages/common/ImpactGroup"));
 const Invitations = lazy(() => import("./pages/common/Invitations"));
 const Overview = lazy(() => import("./pages/admin/Overview"));
 
-const HOME: Record<Role, string> = { maker: "/aujourdhui", shepherd: "/famille", assistant: "/famille", admin: "/eglise", master: "/campus", pastor: "/campus" };
+const HOME: Record<Role, string> = { maker: "/aujourdhui", shepherd: "/famille", assistant: "/famille", admin: "/eglise", master: "/campus", pastor: "/campus", pilot: "/ma-fi" };
 
 export default function App() {
   const { ready, user, profile, superAdminOk } = useSession();
@@ -66,6 +67,7 @@ export default function App() {
 
   const role = profile.role;
   const admin = isCampusAdmin(role), leader = isLeader(role);
+  const pilot = role === "pilot";
   const home = HOME[role];
   return (
     <ScopeProvider>
@@ -73,15 +75,15 @@ export default function App() {
         <Suspense fallback={<Loading />}>
         <Routes>
           {["/", "/connexion", "/installation", "/invitation/:id"].map(p => <Route key={p} path={p} element={<Navigate to={home} replace />} />)}
-          <Route path="/ames" element={<SoulsList />} />
-          <Route path="/ames/nouvelle" element={<NewSoul />} />
-          <Route path="/ames/:id" element={<SoulDetail />} />
-          <Route path="/dimanche" element={<Sunday />} />
-          <Route path="/rapports" element={<Reports />} />
+          {!pilot && <Route path="/ames" element={<SoulsList />} />}
+          {!pilot && <Route path="/ames/nouvelle" element={<NewSoul />} />}
+          {!pilot && <Route path="/ames/:id" element={<SoulDetail />} />}
+          {!pilot && <Route path="/dimanche" element={<Sunday />} />}
+          {!pilot && <Route path="/rapports" element={<Reports />} />}
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/profil" element={<Profile />} />
           <Route path="/plus" element={<More />} />
-          <Route path="/invitations" element={<Invitations />} />
+          {!pilot && <Route path="/invitations" element={<Invitations />} />}
           {role === "maker" && <Route path="/aujourdhui" element={<Today />} />}
           {(leader || admin) && <Route path="/a-attribuer" element={<ToAssign />} />}
           {(leader || admin) && <Route path="/programme" element={<Schedule />} />}
@@ -92,7 +94,9 @@ export default function App() {
           {admin && <Route path="/eglise" element={<Church />} />}
           {admin && <Route path="/familles" element={<Families />} />}
           {admin && <Route path="/familles/:id" element={<FamilyDetail />} />}
-          {admin && <Route path="/familles-impact" element={<ImpactFamilies />} />}
+          <Route path="/familles-impact" element={<ImpactFamilies />} />
+          {admin && <Route path="/familles-impact/:id" element={<ImpactGroup />} />}
+          {(pilot || profile.impactFamilyId) && <Route path="/ma-fi" element={<ImpactGroup />} />}
           {admin && <Route path="/vue-ensemble" element={<Overview />} />}
           {admin && <Route path="/reglages" element={<Settings />} />}
           {(role === "master" || role === "pastor") && <Route path="/campus" element={<Campuses />} />}

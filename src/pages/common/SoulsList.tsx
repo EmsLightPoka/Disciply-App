@@ -7,9 +7,10 @@ import { STATUS_LABEL, ageBand, formatPhone, stepCount } from "../../lib/souls";
 import { Avatar, Dots, Loading, Top } from "../../components/ui";
 import { IDownload, IPlus, ISearch } from "../../components/Icons";
 import { downloadCsv, stamp } from "../../lib/export";
+import { participation } from "../../lib/impact";
 import ImportSouls from "./ImportSouls";
 
-type F = "all" | "torecall" | "alert" | "nomaker" | "nc" | "na" | "done";
+type F = "all" | "torecall" | "alert" | "nomaker" | "nc" | "na" | "done" | "nofi" | "fiabs";
 
 /** À rappeler cette semaine : pas de refus de contact, et soit en absence, soit sans contact depuis 7 jours. */
 function toRecall(lastContact: { at: string } | null | undefined, inAlert: boolean): boolean {
@@ -36,21 +37,25 @@ export default function SoulsList() {
   if (f === "nc") list = list.filter(s => s.status === "NC");
   if (f === "na") list = list.filter(s => s.status === "NA");
   if (f === "done") list = list.filter(s => stepCount(s, settings) === settings.steps.length);
+  if (f === "nofi") list = list.filter(s => !s.impactFamilyId);
+  if (f === "fiabs") list = list.filter(s => participation(s)[0]?.[1].p === false);
   if (fam) list = list.filter(s => s.familyId === fam);
   if (maker) list = list.filter(s => s.makerId === maker);
 
-  const FL: [F, string][] = [["all", "Toutes"], ["torecall", "À rappeler"], ["alert", "En alerte"], ...(role !== "maker" ? [["nomaker", "Sans faiseur"]] as [F, string][] : []), ["nc", "Nouveaux convertis"], ["na", "Nouveaux arrivants"], ["done", "Toutes les étapes"]];
+  const FL: [F, string][] = [["all", "Toutes"], ["torecall", "À rappeler"], ["alert", "En alerte"], ...(role !== "maker" ? [["nomaker", "Sans faiseur"]] as [F, string][] : []), ["nofi", "Sans famille d'impact"], ["fiabs", "Absentes en famille d'impact"], ["nc", "Nouveaux convertis"], ["na", "Nouveaux arrivants"], ["done", "Toutes les étapes"]];
   const makers = workers.filter(w => w.role === "maker" && (!fam || w.familyId === fam));
 
+  /** Présences sur les 4 dernières rencontres notées. */
+  const fiRate = (s: Parameters<typeof participation>[0]) => { const l = participation(s).slice(0, 4); return l.length ? `${l.filter(([, e]) => e.p).length} sur ${l.length}` : ""; };
   const exportCsv = () => {
     const impName = (id?: string | null) => impact.find(f => f.id === id)?.name ?? "";
-    const header = ["Nom", "Téléphone", "Sexe", "Âge", "Tranche d'âge", "Quartier", "Statut", "Famille", "Faiseur", "Étapes validées", "Étapes (détail)", "Famille d'impact", "Date d'arrivée", "Dernière invitation", "Ne plus contacter"];
+    const header = ["Nom", "Téléphone", "Sexe", "Âge", "Tranche d'âge", "Quartier", "Statut", "Famille", "Faiseur", "Étapes validées", "Étapes (détail)", "Famille d'impact", "Présences aux rencontres", "Date d'arrivée", "Dernière invitation", "Ne plus contacter"];
     const rows = list.map(s => [
       s.name, formatPhone(s.phone), s.gender === "F" ? "Femme" : "Homme", s.age ?? "", ageBand(s.age) ?? "", s.neighborhood,
       STATUS_LABEL[s.status], familyName(s.familyId), workerName(s.makerId),
       `${stepCount(s, settings)}/${settings.steps.length}`,
       settings.steps.filter(st => s.steps?.[st.id]).map(st => st.label).join(", "),
-      impName(s.impactFamilyId), s.arrivalDate, s.lastInvite ?? "", s.noContact ? "oui" : "non"
+      impName(s.impactFamilyId), fiRate(s), s.arrivalDate, s.lastInvite ?? "", s.noContact ? "oui" : "non"
     ]);
     downloadCsv(`disciply-ames-${stamp()}`, [header, ...rows]);
   };
@@ -84,6 +89,7 @@ export default function SoulsList() {
                 <div className="meta">
                   <span className={"chip " + s.status.toLowerCase()} title={STATUS_LABEL[s.status]}>{STATUS_LABEL[s.status]}</span>
                   {k >= settings.absenceThreshold && <span className="chip warn">{k} absences</span>}
+                  {fiRate(s) && <span className={"chip " + (participation(s)[0][1].p ? "ok" : "warn")} title="Présence aux dernières rencontres de famille d'impact">FI {fiRate(s)}</span>}
                   {role !== "maker" && <span>{workerName(s.makerId)}</span>}
                   {isCampusAdmin(role) && <span>· {familyName(s.familyId)}</span>}
                 </div>

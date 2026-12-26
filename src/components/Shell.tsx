@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { useSession } from "../lib/session";
 import { useScope } from "../lib/scope";
-import { ROLE_LABEL, type Role } from "../lib/types";
+import { ROLE_LABEL, type Role, type UserProfile } from "../lib/types";
 import { Logo } from "./ui";
 import { IArchive, IBell, ICal, IChart, IChurch, IGear, IGlobe, IHome, IInbox, IReport, ISchedule, IPlus, IMenu, IUser, IUsers, IWorker } from "./Icons";
 
@@ -15,6 +15,7 @@ const leaderNav: Item[] = [
   ["/ames", "Âmes", <IUsers />, false],
   ["/rapports", "Rapports", <IReport />, true],
   ["/equipe", "Équipe", <IWorker />, false],
+  ["/familles-impact", "Familles d'impact", <IHome />, false],
   ["/invitations", "Invitations au culte", <IBell />, false],
   ["/programme", "Programme", <ISchedule />, false],
   ["/archives", "Archives", <IArchive />, false]
@@ -42,24 +43,32 @@ const NAV: Record<Role, Item[]> = {
     ["/ames", "Mes âmes", <IUsers />, true],
     ["/dimanche", "Dimanche", <ICal />, true],
     ["/rapports", "Rapport", <IReport />, true],
+    ["/familles-impact", "Familles d'impact", <IHome />, false],
     ["/invitations", "Invitations au culte", <IBell />, false]
   ],
   shepherd: leaderNav,
   assistant: leaderNav.filter(i => i[0] !== "/equipe"),
   admin: adminNav,
   master: globalNav,
-  pastor: globalNav
+  pastor: globalNav,
+  pilot: [
+    ["/ma-fi", "Ma famille d'impact", <IHome />, true, "Ma FI"],
+    ["/familles-impact", "Familles d'impact", <IUsers />, true, "Les FI"]
+  ]
 };
 
 /** Tous les liens du rôle, pour la page « Plus » sur téléphone. */
-export function navItems(role: Role): Item[] { return NAV[role]; }
+export function navItems(p: UserProfile): Item[] {
+  // Un faiseur, un berger ou un leader qui pilote aussi une famille d'impact.
+  return p.impactFamilyId && p.role !== "pilot" ? [...NAV[p.role], ["/ma-fi", "Ma famille d'impact", <IHome />, false]] : NAV[p.role];
+}
 const hasMore = (role: Role) => role !== "maker";
 
 export default function Shell({ children }: { children: ReactNode }) {
   const { profile, myFamily, campus } = useSession();
-  const { notifications, openServices } = useScope();
+  const { notifications, openServices, impact } = useScope();
   if (!profile) return null;
-  const items = NAV[profile.role];
+  const items = navItems(profile);
   const unread = notifications.filter(n => !n.read).length;
   // Le bouton central « + » : la famille sert aujourd'hui, ou le pasteur (qui peut enregistrer à tout moment).
   const canRegister = openServices.length > 0 || profile.role === "admin" || profile.role === "master" || profile.role === "pastor";
@@ -67,6 +76,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const half = Math.ceil(tabs.length / 2);
   const where = profile.role === "admin" || profile.role === "master" || profile.role === "pastor"
     ? campus?.name ?? "Aucun campus choisi"
+    : profile.role === "pilot" ? `${impact.find(f => f.id === profile.impactFamilyId)?.name ?? "Famille d'impact"}${campus ? ` · ${campus.name}` : ""}`
     : `${myFamily ? `Famille ${myFamily.name}` : "Famille non définie"}${campus ? ` · ${campus.name}` : ""}`;
 
   return (
