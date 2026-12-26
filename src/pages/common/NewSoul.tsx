@@ -4,7 +4,7 @@ import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import { createSoul } from "../../lib/api";
 import { cap, fullDate } from "../../lib/dates";
-import { normalizePhone } from "../../lib/souls";
+import { nationalPhone, samePhone } from "../../lib/souls";
 import { isCampusAdmin, type ServiceSlot } from "../../lib/types";
 import { Top, frError, useToast } from "../../components/ui";
 import SoulForm, { type SoulFields } from "./SoulForm";
@@ -47,8 +47,7 @@ export default function NewSoul() {
 
   async function save(d: SoulFields, force = false) {
     if (!familyId || !campusId) return toast("Choisis d'abord une famille.");
-    const p = normalizePhone(d.phone);
-    const twin = p.length >= 8 ? souls.find(s => normalizePhone(s.phone).endsWith(p.slice(-8))) : undefined;
+    const twin = nationalPhone(d.phone).length >= 8 ? souls.find(s => samePhone(s.phone, d.phone)) : undefined;
     if (twin && !force) { setDup({ d, name: twin.name }); return; }
     setDup(null); setBusy(true);
     try {

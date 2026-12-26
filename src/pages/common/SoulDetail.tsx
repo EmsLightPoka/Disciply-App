@@ -13,7 +13,7 @@ import { getDocs, where } from "firebase/firestore";
 import { isCampusAdmin, isLeader } from "../../lib/types";
 import AssignSheet from "../../components/AssignSheet";
 import { fullDate, lastSundays, shortDate, today } from "../../lib/dates";
-import { STATUS_LABEL, ageBand, stepCount, telHref, waHref } from "../../lib/souls";
+import { STATUS_LABEL, ageBand, formatPhone, stepCount, telHref, waHref } from "../../lib/souls";
 import { Avatar, Loading, Sheet, Top, frError, useToast } from "../../components/ui";
 import { IChat, IPhone, IPlus } from "../../components/Icons";
 import SoulForm from "./SoulForm";
@@ -150,7 +150,7 @@ export default function SoulDetail() {
 
       <div className="eyebrow">Informations <button className="btn ghost sm" style={{ flex: "none" }} onClick={() => setModal({ kind: "edit" })}>Modifier</button></div>
       <div className="card"><dl className="kv">
-        <dt>Téléphone</dt><dd>{s.phone || "—"}</dd>
+        <dt>Téléphone</dt><dd>{s.phone ? formatPhone(s.phone) : "—"}</dd>
         <dt>Âge</dt><dd>{s.age != null ? `${s.age} ans · ${ageBand(s.age)}` : "—"}</dd>
         <dt>Quartier</dt><dd>{s.neighborhood || "—"}</dd>
         <dt>Sexe</dt><dd>{s.gender === "F" ? "Femme" : "Homme"}</dd>
