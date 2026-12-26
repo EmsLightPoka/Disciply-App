@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { SessionProvider } from "./lib/session";
 import { ToastProvider } from "./components/ui";
+import InstallPrompt from "./components/InstallPrompt";
 import "./index.css";
 import { registerSW } from "virtual:pwa-register";
 
@@ -25,6 +26,7 @@ createRoot(document.getElementById("root")!).render(
       <SessionProvider>
         <ToastProvider>
           <App />
+          <InstallPrompt />
         </ToastProvider>
       </SessionProvider>
     </BrowserRouter>

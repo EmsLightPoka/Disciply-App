@@ -25,3 +25,6 @@ export const ICheck = (x: P) => <svg viewBox="0 0 24 24" {...p} strokeWidth={2.2
 export const IAlert = (x: P) => <svg viewBox="0 0 24 24" {...p} {...x}><path d="M12 3l9.5 17h-19z" /><path d="M12 10v4M12 17.5v.01" /></svg>;
 export const ISpark = (x: P) => <svg viewBox="0 0 24 24" {...p} {...x}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" /></svg>;
 export const IMenu = (x: P) => <svg viewBox="0 0 24 24" {...p} {...x}><rect x="4" y="4" width="6.5" height="6.5" rx="1.8" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8" /></svg>;
+export const IDownload = (x: P) => <svg viewBox="0 0 24 24" {...p} {...x}><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>;
+export const IShareUp = (x: P) => <svg viewBox="0 0 24 24" {...p} {...x}><path d="M12 15V4M8.5 7.5 12 4l3.5 3.5" /><path d="M6 11H5a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1h-1" /></svg>;
+export const IPlusBox = (x: P) => <svg viewBox="0 0 24 24" {...p} {...x}><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8.5v7M8.5 12h7" /></svg>;
