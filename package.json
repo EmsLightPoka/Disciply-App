@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "emulators": "firebase emulators:start --only auth,firestore",
+    "test:unit": "vitest run tests/unit",
     "test:rules": "firebase emulators:exec --only firestore --project demo-disciply \"vitest run tests/rules\"",
     "deploy": "npm run build && firebase deploy --only hosting,firestore"
   },

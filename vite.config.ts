@@ -3,6 +3,18 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  build: {
+    // On sépare les grosses bibliothèques (Firebase, React) de notre code :
+    // à chaque mise en ligne, l'utilisateur ne retélécharge que notre code, pas tout Firebase.
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/firebase") || id.includes("node_modules/@firebase")) return "firebase";
+          if (id.includes("node_modules/react") || id.includes("node_modules/scheduler")) return "react-vendor";
+        }
+      }
+    }
+  },
   plugins: [
     react(),
     VitePWA({
