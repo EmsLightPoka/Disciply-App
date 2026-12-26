@@ -109,9 +109,9 @@ export default function SoulsList() {
           <div className="field" style={{ margin: 0 }}><select aria-label="Où en est le suivi" value={follow} onChange={e => setFollow(e.target.value as FollowStatus | "")}><option value="">Tous les suivis</option>{FOLLOW_ORDER.map(k => <option key={k} value={k}>{FOLLOW_LABEL[k]}</option>)}</select></div>
           <div className="field" style={{ margin: 0 }}><select aria-label="Trier" value={sort} onChange={e => setSort(e.target.value as SoulSort)}><option value="name">Trier : A à Z</option><option value="recent">Trier : dernières arrivées</option><option value="priority">Trier : à contacter d'abord</option><option value="steps">Trier : plus d'étapes validées</option></select></div>
         </div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, margin: "6px 2px" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8, margin: "6px 2px" }}>
         <p className="small" style={{ margin: 0 }}>{list.length} âme{list.length > 1 ? "s" : ""}</p>
-        <div className="btnrow" style={{ margin: 0, flex: "none" }}>
+        <div className="btnrow" style={{ margin: 0, flex: "0 1 auto" }}>
           {canDelete && list.length > 0 && !picked && <button className="btn ghost sm" style={{ flex: "none" }} onClick={() => setPicked(new Set())}>Sélectionner</button>}
           {canDelete && <ImportSouls />}
           {list.length > 0 && <button className="btn ghost sm" style={{ flex: "none" }} onClick={exportCsv}><IDownload />Exporter (Excel)</button>}
