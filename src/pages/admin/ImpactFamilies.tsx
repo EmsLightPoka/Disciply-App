@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import { isDemoCampus } from "../../lib/demo";
 import { DEMO_IMPACT, createImpact, deleteImpact, updateImpact, type ImpactData } from "../../lib/impact";
 import { IMPACT_LABEL, type ImpactFamily } from "../../lib/types";
 import { telHref } from "../../lib/souls";
+import { parseCsv, pick } from "../../lib/export";
 import { Avatar, Sheet, Top, frError, useToast } from "../../components/ui";
-import { IPhone, IPlus } from "../../components/Icons";
+import { IDownload, IPhone, IPlus } from "../../components/Icons";
 
 /** Familles d'impact du campus : FI (jeudi) et FI jeunes (mardi), avec quartiers, pilote et hôte. */
 export default function ImpactFamilies() {
@@ -15,7 +16,40 @@ export default function ImpactFamilies() {
   const toast = useToast();
   const [edit, setEdit] = useState<ImpactFamily | "new" | null>(null);
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<ImpactData[] | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const count = (id: string) => active.filter(s => s.impactFamilyId === id).length;
+
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const { rows } = parseCsv(await file.text());
+      const data: ImpactData[] = rows.map(r => {
+        const kindRaw = pick(r, "type", "kind").toLowerCase();
+        const kind: "FI" | "FIJ" = /fij|jeune|mardi/.test(kindRaw) ? "FIJ" : "FI";
+        return {
+          campusId: campusId!, name: pick(r, "nom", "name"), kind,
+          quartiers: pick(r, "quartiers", "quartier").split(/[,;/]/).map(x => x.trim()).filter(Boolean),
+          address: pick(r, "adresse", "address", "repere"),
+          pilotName: pick(r, "pilote", "pilot"), pilotPhone: pick(r, "telephone pilote", "tel pilote", "pilotphone"),
+          hostName: pick(r, "hote", "host"), hostPhone: pick(r, "telephone hote", "tel hote", "hostphone")
+        };
+      }).filter(d => d.name);
+      if (!data.length) { toast("Aucune famille trouvée dans le fichier. Vérifie la colonne « Nom »."); return; }
+      setPreview(data);
+    } catch { toast("Fichier illisible. Utilise un CSV (séparateur ; ou ,)."); }
+  }
+
+  async function doImport() {
+    if (!preview) return;
+    setBusy(true);
+    let ok = 0;
+    try { for (const d of preview) { await createImpact(d); ok++; } toast(`${ok} famille${ok > 1 ? "s" : ""} d'impact importée${ok > 1 ? "s" : ""}`); setPreview(null); }
+    catch (e) { toast(`${ok} importées puis erreur : ${frError(e)}`); }
+    finally { setBusy(false); }
+  }
 
   async function demo() {
     setBusy(true);
@@ -26,7 +60,8 @@ export default function ImpactFamilies() {
 
   return (
     <div className="page">
-      <Top title="Familles d'impact" sub={`${impact.length} familles · ${active.filter(s => s.impactFamilyId).length} âmes rattachées`} right={<button className="btn primary sm" style={{ flex: "none" }} onClick={() => setEdit("new")}><IPlus />Nouvelle</button>} />
+      <Top title="Familles d'impact" sub={`${impact.length} familles · ${active.filter(s => s.impactFamilyId).length} âmes rattachées`} right={<div className="btnrow" style={{ margin: 0 }}><button className="btn ghost sm" style={{ flex: "none" }} onClick={() => fileRef.current?.click()}><IDownload />Importer</button><button className="btn primary sm" style={{ flex: "none" }} onClick={() => setEdit("new")}><IPlus />Nouvelle</button></div>} />
+      <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={onFile} />
       {impact.length === 0 && <div className="hero" style={{ marginBottom: 16 }}>
         <span className="big">Aucune famille d'impact pour l'instant</span>
         <span className="small">Ajoute chaque famille d'impact avec ses quartiers, son pilote et son hôte. L'app proposera ensuite à chaque âme la famille d'impact la plus proche de chez elle.</span>
@@ -46,8 +81,15 @@ export default function ImpactFamilies() {
             {f.pilotPhone && <a className="iconbtn call" href={telHref(f.pilotPhone)} aria-label={`Appeler le pilote de ${f.name}`}><IPhone /></a>}
           </div>))}</div>
       </div>)}
-      <p className="small">Bientôt : importer la liste des familles d'impact depuis un fichier.</p>
+      <p className="small">Importer : un fichier CSV avec les colonnes <b>Nom, Type (FI ou FIJ), Quartiers, Adresse, Pilote, Téléphone pilote, Hôte, Téléphone hôte</b>.</p>
       {edit && <ImpactSheet f={edit === "new" ? null : edit} onClose={() => setEdit(null)} />}
+      {preview && <Sheet title={`Importer ${preview.length} famille${preview.length > 1 ? "s" : ""} d'impact`} onClose={() => !busy && setPreview(null)}>
+        <p className="small" style={{ marginTop: 0 }}>Vérifie avant d'importer. Les familles existantes ne sont pas remplacées : tu peux en avoir en double si tu réimportes.</p>
+        <div className="list">{preview.slice(0, 8).map((d, i) => (
+          <div className="note" key={i}><b style={{ fontWeight: 500 }}>{d.name}</b> · {IMPACT_LABEL[d.kind]}<div className="small">{d.quartiers.join(", ") || "Quartiers à préciser"}{d.pilotName ? ` · Pilote ${d.pilotName}` : ""}</div></div>))}
+          {preview.length > 8 && <div className="small" style={{ padding: "4px 2px" }}>… et {preview.length - 8} autre{preview.length - 8 > 1 ? "s" : ""}.</div>}</div>
+        <button className="btn primary block" disabled={busy} onClick={doImport}>{busy ? "Import en cours…" : `Importer ${preview.length} famille${preview.length > 1 ? "s" : ""}`}</button>
+      </Sheet>}
     </div>
   );
 }
