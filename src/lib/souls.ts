@@ -86,4 +86,10 @@ export function formatPhone(p: string): string {
   return `${n[0]} ${n.slice(1, 3)} ${n.slice(3, 5)} ${n.slice(5, 7)} ${n.slice(7, 9)}`;
 }
 
+/** Lien d'invitation d'un groupe WhatsApp, nettoyé (sans paramètres). Null si ce n'en est pas un. */
+export function groupLink(raw: string): string | null {
+  const m = raw.trim().match(/^(?:https?:\/\/)?chat\.whatsapp\.com\/(?:invite\/)?([A-Za-z0-9_-]{10,64})\/?(?:[?#].*)?$/i);
+  return m ? `https://chat.whatsapp.com/${m[1]}` : null;
+}
+
 export const STATUS_LABEL = { NC: "Nouveau converti", NA: "Nouvel arrivant" } as const;

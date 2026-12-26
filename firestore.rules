@@ -65,9 +65,14 @@ service cloud.firestore {
     match /families/{familyId} {
       allow read: if inCampus(resource.data.campusId);
       allow create: if isAdminOf(request.resource.data.campusId);
-      allow update: if isAdminOf(resource.data.campusId) && unchanged('campusId');
+      allow update: if groupOk(request.resource.data) && (
+        (isAdminOf(resource.data.campusId) && unchanged('campusId'))
+        // Berger et assistant : seulement le lien du groupe WhatsApp de leur famille.
+        || (leads(resource.data.campusId, familyId) && onlyChanges(['whatsapp'])));
       allow delete: if isAdminOf(resource.data.campusId);
     }
+    function groupOk(d) { return d.get('whatsapp', null) == null
+      || (d.whatsapp is string && d.whatsapp.matches('https://chat[.]whatsapp[.]com/[A-Za-z0-9_-]{10,64}')); }
 
     // ---------- Programme de service ----------
     match /services/{serviceId} {
@@ -215,7 +220,7 @@ service cloud.firestore {
         isAdminOf(resource.data.campusId)
         // Berger et assistant : tout dans leur famille, plus le transfert vers une autre famille.
         || (leads(resource.data.campusId, resource.data.familyId)
-            && (unchanged('familyId') || onlyChanges(['familyId', 'makerId', 'updatedAt', 'updatedBy', 'history'])))
+            && (unchanged('familyId') || onlyChanges(['familyId', 'makerId', 'groupInvitedAt', 'groupJoinedAt', 'updatedAt', 'updatedBy', 'history'])))
         // Faiseur : le suivi des âmes qui lui sont confiées, sans changer d'attribution.
         || (isMaker() && resource.data.campusId == myCampus() && resource.data.makerId == request.auth.uid
             && unchanged('makerId') && unchanged('familyId'))

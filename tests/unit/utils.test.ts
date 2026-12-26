@@ -1,6 +1,6 @@
 import { clampCrop, cropRect } from "../../src/lib/photo";
 import { describe, it, expect } from "vitest";
-import { nationalPhone, samePhone, phoneError, formatPhone } from "../../src/lib/souls";
+import { groupLink, nationalPhone, samePhone, phoneError, formatPhone } from "../../src/lib/souls";
 import { parseCsv, pick } from "../../src/lib/export";
 
 describe("téléphone camerounais", () => {
@@ -29,6 +29,15 @@ describe("téléphone camerounais", () => {
   it("formate joliment", () => {
     expect(formatPhone("695000000")).toBe("6 95 00 00 00");
     expect(formatPhone("+237695000000")).toBe("6 95 00 00 00");
+  });
+});
+
+describe("lien du groupe WhatsApp", () => {
+  it("accepte et nettoie un lien de groupe, refuse le reste", () => {
+    expect(groupLink(" https://chat.whatsapp.com/AbCdEf123456GhIjKl?mode=ac_t ")).toBe("https://chat.whatsapp.com/AbCdEf123456GhIjKl");
+    expect(groupLink("chat.whatsapp.com/invite/AbCdEf123456GhIjKl")).toBe("https://chat.whatsapp.com/AbCdEf123456GhIjKl");
+    expect(groupLink("https://wa.me/237695000000")).toBeNull();
+    expect(groupLink("https://exemple.com/chat.whatsapp.com/AbCdEf123456")).toBeNull();
   });
 });
 

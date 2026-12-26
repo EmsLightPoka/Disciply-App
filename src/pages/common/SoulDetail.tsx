@@ -12,6 +12,7 @@ import { DEFAULT_SETTINGS, isGlobal, type Family } from "../../lib/types";
 import { getDocs, where } from "firebase/firestore";
 import { isCampusAdmin, isLeader } from "../../lib/types";
 import AssignSheet from "../../components/AssignSheet";
+import { SoulGroup } from "../../components/FamilyGroup";
 import { fullDate, lastSundays, shortDate, today } from "../../lib/dates";
 import { STATUS_LABEL, ageBand, formatPhone, stepCount, telHref, waHref } from "../../lib/souls";
 import { downloadCsv, stamp } from "../../lib/export";
@@ -30,7 +31,7 @@ export default function SoulDetail() {
   const nav = useNavigate();
   const toast = useToast();
   const { profile, settings, families, familyName } = useSession();
-  const { attendance, pending: pendingMap, streak, workerName } = useScope();
+  const { attendance, pending: pendingMap, streak, workerName, workers } = useScope();
   const soulQ = useDocument<Soul>(doc(db, "souls", id), [id]);
   const notesQ = useQuery<Note>(query(collection(db, "souls", id, "notes"), orderBy("createdAt", "desc")), [id]);
   const [modal, setModal] = useState<Modal>(null);
@@ -60,6 +61,10 @@ export default function SoulDetail() {
   }
 
   const manager = isLeader(me.role) || isCampusAdmin(me.role);
+  // L'assistant n'invite pas d'ouvrier : seuls le berger et les responsables du campus promeuvent.
+  const canPromote = (me.role === "shepherd" || isCampusAdmin(me.role)) && s.state !== "exited" && !s.becameMaker;
+  const promoteUrl = `/equipe?inviter=1&ame=${s.id}`;
+  const maker = workers.find(w => w.id === s.makerId);
 
   function exportPerson(soul: Soul) {
     const stateLabel = soul.state === "established" ? "Disciple affermi" : soul.state === "exited" ? "Sortie du suivi" : "En suivi";
@@ -125,10 +130,19 @@ export default function SoulDetail() {
         </div>
       </>}
 
-      {k === total && s.state !== "exited" && !s.becameMaker && manager && <div className="hero" style={{ margin: "16px 0" }}>
+      {manager && s.state === "active" && <>
+        <div className="eyebrow">Faiseur de disciples</div>
+        <div className="row"><Avatar name={s.makerId ? workerName(s.makerId) : "?"} photo={maker?.photo} person={maker} />
+          <span className="main-col"><div className="name">{s.makerId ? workerName(s.makerId) : "Pas encore attribuée"}</div><div className="meta">{s.makerId ? `Suit ${s.name.split(" ")[0]}` : "Choisis qui la suivra"}</div></span>
+          <button className={"btn sm " + (s.makerId ? "ghost" : "primary")} style={{ flex: "none" }} onClick={() => setModal({ kind: "assign" })}>{s.makerId ? "Transférer" : "Attribuer"}</button></div>
+      </>}
+
+      {!s.noContact && s.state !== "exited" && <SoulGroup s={s} />}
+
+      {k === total && canPromote && <div className="hero" style={{ margin: "16px 0" }}>
         <span className="big">Toutes les étapes sont validées</span>
         <span className="small">{s.name.split(" ")[0]} peut devenir faiseur de disciples.</span>
-        <Link className="btn grad" style={{ alignSelf: "flex-start" }} to={`/equipe?inviter=1&ame=${s.id}`}>Passer à l'étape faiseur de disciples</Link>
+        <Link className="btn grad" style={{ alignSelf: "flex-start" }} to={promoteUrl}>Passer à l'étape faiseur de disciples</Link>
       </div>}
 
       <div className="eyebrow">Croissance · {k} sur {total}</div>
@@ -145,6 +159,8 @@ export default function SoulDetail() {
             </button>);
         })}
       </div></div>
+
+      {k < total && canPromote && <Link className="btn ghost block" style={{ marginTop: 10 }} to={promoteUrl}>Promouvoir faiseur de disciples</Link>}
 
       <ImpactCard s={s} />
 
@@ -229,8 +245,9 @@ export default function SoulDetail() {
       {modal?.kind === "more" && (
         <Sheet title="Actions" onClose={close}>
           <div className="opts">
-            {s.state === "active" && manager && <button onClick={() => setModal({ kind: "assign" })}>{s.makerId ? "Changer de faiseur" : "Attribuer à un faiseur"}</button>}
+            {s.state === "active" && manager && <button onClick={() => setModal({ kind: "assign" })}>{s.makerId ? "Transférer à un autre faiseur" : "Attribuer à un faiseur"}</button>}
             {s.state === "active" && manager && <button onClick={() => setModal({ kind: "transfer" })}>Transférer vers une autre famille</button>}
+            {canPromote && <button onClick={() => nav(promoteUrl)}>Promouvoir faiseur de disciples{k < total && <span className="small">{k}/{total} étapes</span>}</button>}
             {isGlobal(me.role) && <button onClick={() => setModal({ kind: "campus" })}>Transférer vers un autre campus</button>}
             {!s.noContact && <button onClick={() => setModal({ kind: "nocontact" })}>Ne souhaite plus être contactée</button>}
             {s.state === "active" && <button disabled={busy} onClick={() => run(() => establishSoul(uid, s.id), "Bravo ! Disciple affermi")}>Marquer comme disciple affermi{k < total && <span className="small">{k}/{total} étapes</span>}</button>}

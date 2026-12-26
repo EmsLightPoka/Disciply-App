@@ -6,17 +6,19 @@ import { useQuery } from "../../lib/hooks";
 import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import { createAccountNow, createInvitation, inviteLink, soulBecameMaker, updateUser } from "../../lib/api";
+import { waLink } from "../../lib/invite";
+import { stepCount } from "../../lib/souls";
 import { ROLE_LABEL, isCampusAdmin, type Invitation, type Role, type Soul, type UserProfile } from "../../lib/types";
 import { Avatar, BigPhoto, Sheet, Top, copyText, frError, shareText, useToast } from "../../components/ui";
 import { IPlus } from "../../components/Icons";
 
 export default function Team() {
-  const [params0] = useSearchParams();
   const { profile, families, familyName, settings, campusId, campus, isFirst } = useSession();
   const { workers, active, souls, attendance } = useScope();
+  const [params, setParams] = useSearchParams();
   const toast = useToast();
   const me = profile!;
-  const fromSoul = souls.find(s => s.id === params0.get("ame"));
+  const fromSoul = souls.find(s => s.id === params.get("ame"));
   const isAdmin = isCampusAdmin(me.role);
   const isShepherd = me.role === "shepherd";
   const canInvite = isAdmin || isShepherd;
@@ -24,9 +26,10 @@ export default function Team() {
     ? query(collection(db, "invitations"), where("campusId", "==", campusId))
     : query(collection(db, "invitations"), where("campusId", "==", campusId), where("familyId", "==", me.familyId ?? "")), [me.id, campusId]);
   const pending = invQ.data.filter(i => !i.usedBy);
-  const [params] = useSearchParams();
   const [showInvite, setShowInvite] = useState(params.get("inviter") === "1");
-  const [created, setCreated] = useState<{ id: string; name: string; email?: string } | null>(null);
+  const [created, setCreated] = useState<{ id: string; name: string; email?: string; phone?: string } | null>(null);
+  // L'adresse garde l'âme à promouvoir : on la vide, sinon l'invitation suivante la reprendrait.
+  const closeInvite = () => { setShowInvite(false); setParams({}, { replace: true }); };
   const [edit, setEdit] = useState<UserProfile | null>(null);
   const [famFilter, setFamFilter] = useState("");
 
@@ -70,7 +73,7 @@ export default function Team() {
           </button>);
       })}{list.length === 0 && <div className="empty">Personne pour l'instant. Invite un ouvrier.</div>}</div>
 
-      {showInvite && <InviteSheet fromSoul={fromSoul} initialRole={params.get("role") === "pastor" && me.role === "master" ? "pastor" : params.get("role") === "master" && isFirst ? "master" : undefined} onClose={() => setShowInvite(false)} onCreated={inv => { setShowInvite(false); setCreated(inv); }} />}
+      {showInvite && <InviteSheet fromSoul={fromSoul} initialRole={params.get("role") === "pastor" && me.role === "master" ? "pastor" : params.get("role") === "master" && isFirst ? "master" : undefined} onClose={closeInvite} onCreated={inv => { closeInvite(); setCreated(inv); }} />}
       {created && (
         created.email ? <Sheet title="Compte créé" onClose={() => setCreated(null)}>
           <p className="small" style={{ marginTop: 0 }}>Le compte de {created.name} est prêt. Donne-lui son adresse e-mail et le mot de passe que tu as choisi : il peut se connecter tout de suite.</p>
@@ -81,7 +84,8 @@ export default function Team() {
           <div className="copybox">{inviteLink(created.id)}</div>
           <div className="btnrow">
             <button className="btn ghost" onClick={async () => toast((await copyText(inviteLink(created.id))) ? "Lien copié" : "Copie impossible, sélectionne le lien")}>Copier le lien</button>
-            <button className="btn primary" onClick={() => shareText(shareMsg(created), toast)}>Envoyer par WhatsApp</button>
+            {created.phone ? <a className="btn primary" href={waLink(created.phone, shareMsg(created))} target="_blank" rel="noreferrer">Envoyer par WhatsApp</a>
+              : <button className="btn primary" onClick={() => shareText(shareMsg(created), toast)}>Envoyer par WhatsApp</button>}
           </div>
         </Sheet>)}
       {edit && (isAdmin ? <EditWorker w={edit} onClose={() => setEdit(null)} /> : <PromoteSheet w={edit} onClose={() => setEdit(null)} />)}
@@ -89,8 +93,8 @@ export default function Team() {
   );
 }
 
-function InviteSheet({ onClose, onCreated, initialRole, fromSoul }: { fromSoul?: Soul; initialRole?: Role; onClose: () => void; onCreated: (i: { id: string; name: string; email?: string }) => void }) {
-  const { profile, families, campusId, campus, isFirst, superIds } = useSession();
+function InviteSheet({ onClose, onCreated, initialRole, fromSoul }: { fromSoul?: Soul; initialRole?: Role; onClose: () => void; onCreated: (i: { id: string; name: string; email?: string; phone?: string }) => void }) {
+  const { profile, families, campusId, campus, isFirst, superIds, settings } = useSession();
   const toast = useToast();
   const me = profile!;
   const isAdmin = isCampusAdmin(me.role);
@@ -126,12 +130,12 @@ function InviteSheet({ onClose, onCreated, initialRole, fromSoul }: { fromSoul?:
         if (role === "master" && uid) await setDoc(doc(db, "meta", "superAdmins"), { ids: [...new Set([...superIds, uid])] });
         if (fromSoul) await soulBecameMaker(me.id, fromSoul.id);
         onCreated({ id, name: name.trim(), email: em });
-      } else { if (fromSoul) await soulBecameMaker(me.id, fromSoul.id); onCreated({ id, name: name.trim() }); }
+      } else { if (fromSoul) await soulBecameMaker(me.id, fromSoul.id); onCreated({ id, name: name.trim(), phone: fromSoul?.noContact ? undefined : fromSoul?.phone }); }
     } catch (x) { toast(frError(x)); } finally { setBusy(false); }
   }
   return (
     <Sheet title={fromSoul ? `${fromSoul.name.split(" ")[0]} devient faiseur de disciples` : "Ajouter un ouvrier"} onClose={onClose}>
-      {fromSoul && <p className="small" style={{ marginTop: 0 }}>{fromSoul.name} a validé toutes les étapes de croissance. Crée son compte de faiseur : sa fiche d'âme sera marquée « Devenue faiseur de disciples » et gardée avec tout son historique.</p>}
+      {fromSoul && <p className="small" style={{ marginTop: 0 }}>{fromSoul.name} a validé {stepCount(fromSoul, settings)} étape{stepCount(fromSoul, settings) > 1 ? "s" : ""} de croissance sur {settings.steps.length}. Crée son compte de faiseur : sa fiche d'âme sera marquée « Devenue faiseur de disciples » et gardée avec tout son historique, mais elle quitte la liste des âmes en suivi.</p>}
       <form onSubmit={submit}>
         <div className="field"><div className="toggle">
           <button type="button" aria-pressed={mode === "lien"} onClick={() => setMode("lien")}>Envoyer un lien</button>
