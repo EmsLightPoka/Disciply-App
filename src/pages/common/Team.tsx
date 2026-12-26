@@ -7,7 +7,7 @@ import { useSession } from "../../lib/session";
 import { useScope } from "../../lib/scope";
 import { createAccountNow, createInvitation, inviteLink, soulBecameMaker, updateUser } from "../../lib/api";
 import { ROLE_LABEL, isCampusAdmin, type Invitation, type Role, type Soul, type UserProfile } from "../../lib/types";
-import { Avatar, Sheet, Top, copyText, frError, shareText, useToast } from "../../components/ui";
+import { Avatar, BigPhoto, Sheet, Top, copyText, frError, shareText, useToast } from "../../components/ui";
 import { IPlus } from "../../components/Icons";
 
 export default function Team() {
@@ -61,7 +61,7 @@ export default function Team() {
         const r = rate(w.id);
         return (
           <button key={w.id} className="row" onClick={() => (isAdmin || (isShepherd && w.id !== me.id)) && setEdit(w)} style={{ cursor: isAdmin || isShepherd ? "pointer" : "default" }}>
-            <Avatar name={w.name} />
+            <Avatar name={w.name} photo={w.photo} person={w} />
             <span className="main-col">
               <div className="name">{w.name}{w.id === me.id ? " (moi)" : ""}</div>
               <div className="meta">{ROLE_LABEL[w.role]}{isAdmin && w.familyId ? ` · ${familyName(w.familyId)}` : ""}{w.gender ? ` · ${w.gender === "F" ? "Femme" : "Homme"}` : ""}{w.age != null ? ` · ${w.age} ans` : ""}{w.role === "maker" || w.role === "assistant" ? ` · ${load(w.id)} âmes${r !== null ? ` · présence ${r} %` : ""}` : ""}</div>
@@ -163,6 +163,7 @@ function PromoteSheet({ w, onClose }: { w: UserProfile; onClose: () => void }) {
   return (
     <Sheet title={w.name} onClose={onClose}>
       <p className="small" style={{ marginTop: 0 }}>{ROLE_LABEL[w.role]}{w.phone ? ` · ${w.phone}` : ""}</p>
+      <BigPhoto w={w} />
       <p>{toAssistant ? "Un assistant berger peut attribuer les âmes, enregistrer jusqu'au lundi midi et voir les rapports de la famille." : "Il redeviendra faiseur de disciples et ne verra plus que ses âmes."}</p>
       <button className="btn primary block" disabled={busy} onClick={async () => {
         setBusy(true);
@@ -188,6 +189,7 @@ function EditWorker({ w, onClose }: { w: UserProfile; onClose: () => void }) {
   return (
     <Sheet title={w.name} onClose={onClose}>
       <p className="small" style={{ marginTop: 0 }}>{w.email}{w.phone ? ` · ${w.phone}` : ""} · {familyName(w.familyId)}</p>
+      <BigPhoto w={w} />
       <div className="field"><label htmlFor="e-role">Rôle</label><select id="e-role" value={role} disabled={self} onChange={e => setRole(e.target.value as Role)}>
         {(["maker", "assistant", "shepherd", "admin", ...(profile!.role === "master" || w.role === "pastor" ? ["pastor" as Role] : [])] as Role[]).map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></div>
       <div className="field"><label htmlFor="e-age">Âge</label><input id="e-age" type="number" inputMode="numeric" min={12} max={110} value={age} onChange={e => setAge(e.target.value)} /></div>

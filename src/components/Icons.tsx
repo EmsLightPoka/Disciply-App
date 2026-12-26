@@ -29,3 +29,4 @@ export const IDownload = (x: P) => <svg viewBox="0 0 24 24" {...p} {...x}><path 
 export const IShareUp = (x: P) => <svg viewBox="0 0 24 24" {...p} {...x}><path d="M12 15V4M8.5 7.5 12 4l3.5 3.5" /><path d="M6 11H5a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1h-1" /></svg>;
 export const IPlusBox = (x: P) => <svg viewBox="0 0 24 24" {...p} {...x}><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8.5v7M8.5 12h7" /></svg>;
 export const IImage = (x: P) => <svg viewBox="0 0 24 24" {...p} {...x}><rect x="3" y="4" width="18" height="16" rx="2.5" /><circle cx="8.5" cy="9.5" r="1.8" /><path d="M21 16l-5-5-7 7" /></svg>;
+export const ICamera = (x: P) => <svg viewBox="0 0 24 24" {...p} {...x}><path d="M4 8h3l1.8-2.5h6.4L17 8h3a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13.3" r="3.6" /></svg>;

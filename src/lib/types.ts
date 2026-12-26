@@ -31,6 +31,8 @@ export interface UserProfile {
   age?: number | null;
   active: boolean;
   theme?: "light" | "dark" | "system";
+  /** Vignette de la photo de profil (JPEG en data URL). La grande photo est dans photos/{uid}. */
+  photo?: string | null;
   inviteId?: string;
   createdAt?: Timestamp;
 }

@@ -22,6 +22,7 @@ Elle s'utilise dans le navigateur, sur téléphone comme sur ordinateur, et s'in
 - Connexion par e-mail et mot de passe. Les comptes se créent uniquement par invitation (lien à envoyer par WhatsApp).
 - Le tout premier compte, créé sur `/installation`, devient administrateur de l'application avec le premier campus. Cette page se ferme ensuite.
 - Le pointage fonctionne sans réseau et part dès que la connexion revient.
+- **Photos de profil.** Chacun ajoute et cadre sa photo dans Profil. La vignette est dans `users/{uid}.photo`, la grande photo dans `photos/{uid}` : tout reste dans Firestore, car Cloud Storage demande le forfait Blaze.
 - Mode jour (fond blanc) et mode nuit (fond violet), au choix dans Profil.
 
 ## Technique

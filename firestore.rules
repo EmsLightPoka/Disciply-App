@@ -30,6 +30,9 @@ service cloud.firestore {
     function leads(c, f) { return isLeader() && myCampus() == c && myFamily() == f; }
     function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     function unchanged(k) { return request.resource.data[k] == resource.data[k]; }
+    // Vignette de profil : une petite image JPEG intégrée, jamais une adresse externe.
+    function photoOk(d) { return d.get('photo', null) == null
+      || (d.photo is string && d.photo.size() < 40000 && d.photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+')); }
     function validRole(r) { return r in ['master', 'pastor', 'admin', 'shepherd', 'assistant', 'maker']; }
 
     // ---------- Installation : le tout premier compte devient administrateur de l'application ----------
@@ -86,6 +89,7 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.active == true
         && validRole(request.resource.data.role)
+        && photoOk(request.resource.data)
         && (
           (request.resource.data.role == 'master'
             && !exists(/databases/$(database)/documents/meta/bootstrap)
@@ -94,21 +98,33 @@ service cloud.firestore {
           (request.resource.data.inviteId is string && inviteOk(request.resource.data.inviteId, request.resource.data))
         );
 
-      allow update: if
+      allow update: if photoOk(request.resource.data) && (
         // Pasteur ou administrateur : tout, sauf donner le rôle d'administrateur de l'application.
         (isAdminOf(resource.data.campusId) && isAdminOf(request.resource.data.campusId)
           && request.resource.data.role != 'master'
           // Seul le super admin nomme ou retire un pasteur principal.
           && ((request.resource.data.role != 'pastor' && resource.data.role != 'pastor') || isMaster()))
-        // Chacun : son nom, son téléphone, son sexe, son thème.
-        || (request.auth.uid == uid && onlyChanges(['name', 'phone', 'theme', 'gender', 'age']))
+        // Chacun : son nom, son téléphone, son sexe, son thème, sa photo.
+        || (request.auth.uid == uid && onlyChanges(['name', 'phone', 'theme', 'gender', 'age', 'photo']))
         // L'administrateur de l'application choisit le campus sur lequel il travaille.
         || (request.auth.uid == uid && isGlobal() && onlyChanges(['campusId']))
         // Le berger nomme ou retire un assistant parmi les faiseurs de sa famille.
         || (isShepherd() && resource.data.campusId == myCampus() && resource.data.familyId == myFamily()
             && resource.data.role in ['maker', 'assistant'] && request.resource.data.role in ['maker', 'assistant']
-            && onlyChanges(['role']));
+            && onlyChanges(['role'])));
       allow delete: if false;
+    }
+
+    // ---------- Grande photo de profil : visible par ceux qui voient le profil, modifiée par la personne seule ----------
+    match /photos/{uid} {
+      function owner() { return get(/databases/$(database)/documents/users/$(uid)).data; }
+      allow get: if signedIn() && (request.auth.uid == uid || isAdminOf(owner().campusId)
+        || (active() && owner().campusId == myCampus() && owner().familyId == myFamily()));
+      allow create, update: if active() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['image', 'updatedAt'])
+        && request.resource.data.image is string && request.resource.data.image.size() < 400000
+        && request.resource.data.image.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+');
+      allow delete: if active() && request.auth.uid == uid;
     }
 
     function inviteOk(inviteId, data) {

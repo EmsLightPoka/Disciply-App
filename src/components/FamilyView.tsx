@@ -6,7 +6,7 @@ import { useSession } from "../lib/session";
 import { useScope } from "../lib/scope";
 import { currentSunday } from "../lib/dates";
 import { STATUS_LABEL, stepCount } from "../lib/souls";
-import type { Soul } from "../lib/types";
+import type { Soul, UserProfile } from "../lib/types";
 import { Avatar, Dots } from "./ui";
 import { IAlert, ICheck, ISpark, IUsers } from "./Icons";
 
@@ -82,7 +82,7 @@ export function FamilyMakers({ familyId }: { familyId: string }) {
   const sunday = currentSunday();
   const [open, setOpen] = useState<string | null>(null);
   const makers = workers.filter(w => (w.role === "maker" || w.role === "assistant") && w.active && w.familyId === familyId);
-  const groups: { id: string; name: string; sub: string; souls: Soul[] }[] = makers.map(m => ({ id: m.id, name: m.name, sub: m.role === "assistant" ? "Assistant berger" : "Faiseur", souls: active.filter(s => s.makerId === m.id) }));
+  const groups: { id: string; name: string; sub: string; souls: Soul[]; worker?: UserProfile }[] = makers.map(m => ({ id: m.id, name: m.name, sub: m.role === "assistant" ? "Assistant berger" : "Faiseur", souls: active.filter(s => s.makerId === m.id), worker: m }));
   const orphans = active.filter(s => s.familyId === familyId && !s.makerId);
   if (orphans.length) groups.push({ id: "_none", name: "Sans faiseur", sub: "À attribuer", souls: orphans });
 
@@ -95,7 +95,7 @@ export function FamilyMakers({ familyId }: { familyId: string }) {
       return (
         <div key={g.id} style={{ display: "contents" }}>
           <button className="row" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : g.id)}>
-            <Avatar name={g.name} />
+            <Avatar name={g.name} photo={g.worker?.photo} person={g.worker} />
             <span className="main-col"><div className="name">{g.name}</div>
               <div className="meta">{g.sub} · {g.souls.length} âme{g.souls.length > 1 ? "s" : ""}{pointed.length ? ` · présence ${Math.round((p / pointed.length) * 100)} %` : ""}</div></span>
             {al > 0 && <span className="chip warn">{al} alerte{al > 1 ? "s" : ""}</span>}

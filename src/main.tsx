@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { SessionProvider } from "./lib/session";
-import { ToastProvider } from "./components/ui";
+import { PhotoProvider, ToastProvider } from "./components/ui";
 import InstallPrompt from "./components/InstallPrompt";
 import OfflineBar from "./components/OfflineBar";
 import "./index.css";
@@ -26,7 +26,7 @@ createRoot(document.getElementById("root")!).render(
     <BrowserRouter>
       <SessionProvider>
         <ToastProvider>
-          <App />
+          <PhotoProvider><App /></PhotoProvider>
           <OfflineBar />
           <InstallPrompt />
         </ToastProvider>
